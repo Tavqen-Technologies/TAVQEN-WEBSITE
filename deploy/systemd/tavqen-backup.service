@@ -1,0 +1,9 @@
+[Unit]
+Description=Tavqen SQLite + uploads backup
+
+[Service]
+Type=oneshot
+User=tavqen
+Group=tavqen
+EnvironmentFile=/srv/tavqen/app/backend/.env
+ExecStart=/srv/tavqen/app/deploy/scripts/backup.sh

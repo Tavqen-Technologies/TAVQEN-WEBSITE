@@ -1,0 +1,24 @@
+[Unit]
+Description=Tavqen Technology (Django via Gunicorn)
+After=network.target
+
+[Service]
+Type=notify
+User=tavqen
+Group=tavqen
+WorkingDirectory=/srv/tavqen/app/backend
+EnvironmentFile=/srv/tavqen/app/backend/.env
+ExecStart=/srv/tavqen/app/backend/.venv/bin/gunicorn config.wsgi:application -c /srv/tavqen/app/deploy/gunicorn.conf.py
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/tavqen/data /srv/tavqen/media /srv/tavqen/private_media /srv/tavqen/logs
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

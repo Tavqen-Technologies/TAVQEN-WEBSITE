@@ -1,0 +1,170 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   Tavqen design tokens
+   ------------------------------------------------------------------ */
+@theme {
+  --color-canvas: #fafaf8;
+  --color-mist: #f3f1f7;
+  --color-paper: #ffffff;
+  --color-ink: #171717;
+  --color-ink-2: #686868;
+  /* Muted text darkened slightly from #99949F to pass WCAG AA (4.5:1) on canvas and mist. */
+  --color-ink-3: #6e6976;
+  --color-accent: #7354d8;
+  --color-accent-hover: #6040c5;
+  --color-lavender: #eae4fc;
+  --color-line: #e8e6ec;
+  --color-line-strong: #d9d5e0;
+  --color-success: #1f7a4d;
+  --color-danger: #b42318;
+  --color-warning: #9a6700;
+
+  --font-display: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-soft: 0 1px 2px rgb(23 23 23 / 0.04), 0 8px 24px -12px rgb(23 23 23 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(23 23 23 / 0.04), 0 24px 48px -24px rgb(64 40 140 / 0.22);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+
+  --text-display-xl: clamp(2.75rem, 1.6rem + 4.6vw, 5.75rem);
+  --text-display-xl--line-height: 1.02;
+  --text-display-xl--letter-spacing: -0.035em;
+  --text-display-lg: clamp(2.25rem, 1.5rem + 3vw, 4.25rem);
+  --text-display-lg--line-height: 1.05;
+  --text-display-lg--letter-spacing: -0.03em;
+  --text-display-md: clamp(1.875rem, 1.4rem + 1.9vw, 3rem);
+  --text-display-md--line-height: 1.1;
+  --text-display-md--letter-spacing: -0.025em;
+  --text-display-sm: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem);
+  --text-display-sm--line-height: 1.2;
+  --text-display-sm--letter-spacing: -0.015em;
+  --text-lead: clamp(1.0625rem, 1rem + 0.35vw, 1.3125rem);
+  --text-lead--line-height: 1.6;
+}
+
+/* ------------------------------------------------------------------
+   Base
+   ------------------------------------------------------------------ */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: 96px;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    overflow-x: clip;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display text-ink;
+    font-weight: 650;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-lavender);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+  [hidden] {
+    display: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Components
+   ------------------------------------------------------------------ */
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 1320px;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+  }
+  .eyebrow {
+    @apply inline-flex items-center gap-2 font-sans text-[0.75rem] font-semibold tracking-[0.14em] text-ink-2 uppercase;
+  }
+  .eyebrow::before {
+    content: '';
+    width: 18px;
+    height: 1px;
+    background: var(--color-accent);
+  }
+  .hairline {
+    height: 1px;
+    background: var(--color-line);
+  }
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, rgb(23 23 23 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(23 23 23 / 0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+  .skip-link {
+    @apply fixed top-3 left-3 z-[100] -translate-y-24 rounded-md bg-ink px-4 py-2 text-sm text-white transition-transform;
+  }
+  .skip-link:focus {
+    @apply translate-y-0;
+  }
+  .prose-tavqen p + p {
+    margin-top: 1em;
+  }
+  .prose-tavqen h2 {
+    @apply mt-10 mb-3 text-display-sm;
+  }
+  .prose-tavqen ul {
+    @apply my-4 list-disc space-y-1 pl-5;
+  }
+  .scene-mask {
+    mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 55%, transparent 100%);
+  }
+}
+
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes sceneIn {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

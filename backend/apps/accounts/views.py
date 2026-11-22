@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+from django.conf import settings
+from django.contrib.auth import authenticate, login, logout, password_validation, update_session_auth_hash
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.utils.decorators import method_decorator
+from drf_spectacular.utils import extend_schema
+from rest_framework import status, viewsets
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.audit.models import AuditLog
+from apps.audit.services import record
+from apps.core.permissions import IsCmsUser, IsSuperAdmin, is_cms_user
+from apps.core.throttles import LoginThrottle, PasswordResetThrottle
+from apps.core.utils import notify
+
+from .models import User
+from .serializers import (
+    LoginSerializer,
+    MeSerializer,
+    PasswordChangeSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    UserAdminSerializer,
+)
+
+
+@method_decorator(ensure_csrf_cookie, name="get")
+class CsrfView(APIView):
+    """Sets the CSRF cookie so the SPA can send X-CSRFToken."""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses={204: None})
+    def get(self, request):
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@method_decorator(csrf_protect, name="post")
+class LoginView(APIView):
+    """Session login. CSRF is enforced (fetch /auth/csrf/ first) to prevent login CSRF."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [LoginThrottle]
+
+    @extend_schema(request=LoginSerializer, responses=MeSerializer)
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].lower()
+        user = authenticate(request, username=email, password=serializer.validated_data["password"])
+        if user is None or not is_cms_user(user):
+            record(request, AuditLog.Action.LOGIN_FAILED, "auth", email=email)
+            return Response(
+                {"error": {"message": "Invalid email or password.", "code": "invalid_credentials"}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        login(request, user)
+        record(request, AuditLog.Action.LOGIN, "auth", user, actor=user)
+        return Response(MeSerializer(user).data)
+
+
+class LogoutView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request):
+        if request.user.is_authenticated:
+            record(request, AuditLog.Action.LOGOUT, "auth", request.user)
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeView(APIView):
+    permission_classes = [IsCmsUser]
+
+    @extend_schema(responses=MeSerializer)
+    def get(self, request):
+        return Response(MeSerializer(request.user).data)
+
+
+class PasswordChangeView(APIView):
+    permission_classes = [IsCmsUser]
+
+    @extend_schema(request=PasswordChangeSerializer, responses={204: None})
+    def post(self, request):
+        serializer = PasswordChangeSerializer(data=request.data, context={"request": request})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": exc.messages}) from exc
+        request.user.set_password(serializer.validated_data["new_password"])
+        request.user.save()
+        update_session_auth_hash(request, request.user)
+        record(request, AuditLog.Action.PASSWORD_CHANGE, "auth", request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PasswordResetRequestView(APIView):
+    """Always responds 202 so the endpoint cannot be used to enumerate accounts."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle]
+
+    @extend_schema(request=PasswordResetRequestSerializer, responses={202: None})
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(email__iexact=serializer.validated_data["email"], is_active=True).first()
+        if user is not None and is_cms_user(user):
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            link = f"{settings.SITE_URL}/admin/reset-password?uid={uid}&token={token}"
+            notify(
+                "Reset your Tavqen CMS password",
+                f"A password reset was requested for {user.email}.\n\nSet a new password: {link}\n\n"
+                "If you did not request this, you can ignore this email.",
+                [user.email],
+            )
+            if not settings.EMAIL_ENABLED and settings.DEBUG:
+                # Development aid only - never logged in production.
+                import logging
+
+                logging.getLogger(__name__).warning("Password reset link (dev only): %s", link)
+        return Response({"ok": True}, status=status.HTTP_202_ACCEPTED)
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle]
+
+    @extend_schema(request=PasswordResetConfirmSerializer, responses={204: None})
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            user = User.objects.get(pk=force_str(urlsafe_base64_decode(data["uid"])))
+        except (User.DoesNotExist, ValueError, TypeError, OverflowError):
+            user = None
+        if user is None or not default_token_generator.check_token(user, data["token"]):
+            raise ValidationError({"token": ["This reset link is invalid or has expired."]})
+        try:
+            password_validation.validate_password(data["new_password"], user)
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": exc.messages}) from exc
+        user.set_password(data["new_password"])
+        user.save()
+        record(request, AuditLog.Action.PASSWORD_RESET, "auth", user, actor=user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class UserAdminViewSet(viewsets.ModelViewSet):
+    """Manage CMS administrators. SUPER_ADMIN only."""
+
+    queryset = User.objects.all()
+    serializer_class = UserAdminSerializer
+    permission_classes = [IsSuperAdmin]
+    search_fields = ["email", "first_name", "last_name"]
+    filterset_fields = ["role", "is_active"]
+
+    def perform_create(self, serializer):
+        user = serializer.save()
+        record(self.request, AuditLog.Action.CREATE, "users", user, {"role": user.role})
+
+    def perform_update(self, serializer):
+        user = serializer.save()
+        record(self.request, AuditLog.Action.UPDATE, "users", user, {k: str(v) for k, v in serializer.validated_data.items() if k != "password"})
+
+    def perform_destroy(self, instance):
+        if instance.pk == self.request.user.pk:
+            raise ValidationError("You cannot delete your own account.")
+        record(self.request, AuditLog.Action.DELETE, "users", instance)
+        instance.delete()

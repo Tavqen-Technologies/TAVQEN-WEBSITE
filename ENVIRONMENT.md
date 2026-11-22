@@ -1,0 +1,78 @@
+# Environment variables
+
+The backend reads variables from the process environment and, if present, `backend/.env` (template: `backend/.env.example`). Never commit `.env`.
+
+## Core
+
+| Variable | Default | Production |
+| --- | --- | --- |
+| `DJANGO_ENV` | `development` | `production` — enables secure cookies, HTTPS redirect, HSTS, file logging |
+| `DJANGO_DEBUG` | `true` in development, `false` in production | `false` |
+| `DJANGO_SECRET_KEY` | dev placeholder | **required** (startup fails without it) |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` | `example.com` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `http://localhost:5173,…` | `https://example.com` |
+| `SITE_URL` | `http://localhost:5173` | `https://example.com` (sitemap, canonical URLs, email links) |
+| `DJANGO_TIME_ZONE` | `UTC` | |
+| `CORS_ALLOWED_ORIGINS` | empty | only if the frontend is on another origin (not needed with the provided Nginx setup) |
+| `SESSION_COOKIE_AGE` | `43200` (12 h) | |
+
+## Security (production)
+
+| Variable | Default |
+| --- | --- |
+| `DJANGO_SECURE_SSL_REDIRECT` | `true` |
+| `DJANGO_HSTS_SECONDS` | `2592000` (30 days — raise to 31536000 once HTTPS is stable) |
+| `DJANGO_HSTS_INCLUDE_SUBDOMAINS` | `false` — enable only if *every* subdomain serves HTTPS |
+| `DJANGO_HSTS_PRELOAD` | `false` |
+| `DJANGO_USE_X_FORWARDED_HOST` | `false` |
+
+## Storage
+
+| Variable | Default | Production suggestion |
+| --- | --- | --- |
+| `SQLITE_PATH` | `backend/db.sqlite3` | `/srv/tavqen/data/db.sqlite3` |
+| `SQLITE_TIMEOUT` | `20` | |
+| `MEDIA_ROOT` | `backend/media` | `/srv/tavqen/media` |
+| `PRIVATE_MEDIA_ROOT` | `backend/private_media` | `/srv/tavqen/private_media` (never web-served) |
+| `STATIC_ROOT` | `backend/staticfiles` | `/srv/tavqen/static` |
+| `FRONTEND_DIST` | `../website/dist` | `/srv/tavqen/app/website/dist` |
+| `MEDIA_MAX_IMAGE_BYTES` | `10485760` | |
+| `RESUME_MAX_BYTES` | `5242880` | |
+
+## Email (optional)
+
+If `EMAIL_HOST` is empty, notifications are skipped and everything else works (submissions are still stored).
+
+| Variable | Default |
+| --- | --- |
+| `EMAIL_HOST` | empty (disabled) |
+| `EMAIL_PORT` | `587` |
+| `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | |
+| `EMAIL_USE_TLS` / `EMAIL_USE_SSL` | `true` / `false` |
+| `DEFAULT_FROM_EMAIL` | `Tavqen Technology <no-reply@localhost>` |
+| `NOTIFY_EMAILS` | empty → falls back to Site settings contact/careers email |
+
+## Rate limits
+
+`THROTTLE_ANON` (600/hour), `THROTTLE_USER` (5000/hour), `THROTTLE_SUBMISSIONS` (10/hour), `THROTTLE_LOGIN` (10/hour), `THROTTLE_PASSWORD_RESET` (5/hour). Throttle state uses the local-memory cache, i.e. it is per Gunicorn worker; Nginx `limit_req` (see `deploy/nginx`) provides a global limit in front.
+
+## Logging
+
+`LOG_LEVEL` (`INFO`), `LOG_TO_FILE` (`true` in production), `LOG_DIR` (`backend/logs`; production `/srv/tavqen/logs`) — rotating 10 MB × 5.
+
+## Gunicorn (`deploy/gunicorn.conf.py`)
+
+`GUNICORN_BIND` (`127.0.0.1:8000`), `GUNICORN_WORKERS` (≤3), `GUNICORN_THREADS` (4), `GUNICORN_ACCESS_LOG`, `GUNICORN_ERROR_LOG`, `GUNICORN_LOG_LEVEL`.
+
+## Frontend (build time)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VITE_API_BASE` | `/api/v1` | API base path |
+| `VITE_BACKEND_URL` | `http://127.0.0.1:8000` | dev/preview proxy target only |
+
+## Management commands
+
+- `create_admin --email E [--role SUPER_ADMIN|ADMIN|EDITOR] [--no-input]` — with `--no-input` reads `DJANGO_ADMIN_PASSWORD`.
+- `backup_db [--dest DIR] [--keep N] [--no-compress]`
+- `seed_site`
