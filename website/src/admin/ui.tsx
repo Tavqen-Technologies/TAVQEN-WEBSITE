@@ -6,13 +6,13 @@ import { ApiError } from '../lib/api'
 
 export function PageHeader({ title, description, actions, back }: { title: string; description?: string; actions?: ReactNode; back?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between md:gap-8">
       <div>
         {back}
         <h1 className="font-display text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-ink-2">{description}</p>}
+        {description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
     </div>
   )
 }
@@ -71,11 +71,11 @@ export function errorMessage(err: unknown): string {
 export function EmptyRow({ colSpan, title, body, action }: { colSpan: number; title: string; body?: string; action?: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="px-4 py-16 text-center">
+      <td colSpan={colSpan} className="px-6 py-20 text-center">
         <Icon name="file" size={28} className="mx-auto text-ink-3" />
-        <p className="mt-3 font-medium">{title}</p>
-        {body && <p className="mt-1 text-sm text-ink-2">{body}</p>}
-        {action && <div className="mt-4">{action}</div>}
+        <p className="mt-4 font-medium">{title}</p>
+        {body && <p className="mt-1.5 text-sm text-ink-2">{body}</p>}
+        {action && <div className="mt-6">{action}</div>}
       </td>
     </tr>
   )
@@ -87,7 +87,7 @@ export function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number 
       {Array.from({ length: rows }).map((_, i) => (
         <tr key={i} className="border-t border-line">
           {Array.from({ length: cols }).map((__, j) => (
-            <td key={j} className="px-4 py-3.5">
+            <td key={j} className="px-5 py-4">
               <div className="h-4 animate-pulse rounded bg-mist" />
             </td>
           ))}

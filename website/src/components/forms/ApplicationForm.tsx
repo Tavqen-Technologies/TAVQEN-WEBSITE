@@ -43,11 +43,13 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
     handleSubmit,
     setError,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { opening: fixedOpening?.slug ?? '', consent: false, website: '' },
   })
+  const selectedOpening = watch('opening')
 
   const pickFile = (f: File | null) => {
     setFileError(null)
@@ -71,7 +73,9 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
       return
     }
     const data = new FormData()
-    for (const [k, v] of Object.entries(values)) {
+    // A typed role is hidden once a listed position is chosen; don't send a stale value.
+    const payload = values.opening ? { ...values, position: '' } : values
+    for (const [k, v] of Object.entries(payload)) {
       if (v === undefined || v === '') continue
       data.append(k, typeof v === 'boolean' ? String(v) : v)
     }
@@ -101,7 +105,7 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
   if (result) {
     return (
       <div role="status" className="rounded-[var(--radius-xl)] border border-line bg-paper p-8 md:p-12" data-testid="application-success">
-        <span className="flex size-12 items-center justify-center rounded-full bg-[#E7F4EC] text-success">
+        <span className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon name="check" size={22} strokeWidth={2} />
         </span>
         <h3 className="mt-6 text-display-sm">Application received — thank you.</h3>
@@ -123,13 +127,13 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
 
   const fileId = 'resume-upload'
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6 rounded-[var(--radius-xl)] border border-line bg-paper p-6 sm:p-8 md:p-10" aria-label="Job application form">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-7 rounded-[var(--radius-xl)] border border-line bg-paper p-6 shadow-[var(--shadow-xs)] sm:p-9" aria-label="Job application form">
       {fixedOpening ? (
         <p className="rounded-[var(--radius-md)] bg-mist px-4 py-3 text-sm">
           Applying for <strong className="font-semibold">{fixedOpening.title}</strong>
         </p>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
           {openings.length > 0 && (
             <SelectField
               label="Position"
@@ -138,10 +142,13 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
               {...register('opening')}
             />
           )}
-          <TextField label="Role you're interested in" optional placeholder="e.g. Frontend engineer" {...register('position')} wrapperClassName={openings.length ? '' : 'sm:col-span-2'} />
+          {/* Only ask for a role in words when no listed position is selected */}
+          {!selectedOpening && (
+            <TextField label="Role you're interested in" optional placeholder="e.g. Frontend engineer" {...register('position')} wrapperClassName={openings.length ? '' : 'sm:col-span-2'} />
+          )}
         </div>
       )}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
         <TextField label="Full name" required autoComplete="name" error={errors.name?.message} {...register('name')} />
         <TextField label="Email" type="email" required autoComplete="email" error={errors.email?.message} {...register('email')} />
         <TextField label="Phone" type="tel" optional autoComplete="tel" error={errors.phone?.message} {...register('phone')} />
@@ -150,7 +157,7 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
       </div>
 
       <div>
-        <p className="mb-2 text-sm font-medium" id={`${fileId}-label`}>
+        <p className="mb-2.5 text-sm font-medium" id={`${fileId}-label`}>
           Résumé <span className="text-accent" aria-hidden="true">*</span>
         </p>
         <label
@@ -160,7 +167,7 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
             e.preventDefault()
             pickFile(e.dataTransfer.files?.[0] ?? null)
           }}
-          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-md)] border border-dashed px-6 py-8 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent hover:border-accent hover:bg-lavender/30 ${
+          className={`flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[var(--radius-md)] border border-dashed px-6 py-10 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent hover:border-accent hover:bg-accent-soft/50 ${
             fileError ? 'border-danger' : 'border-line-strong'
           }`}
         >
@@ -203,11 +210,11 @@ export function ApplicationForm({ openings = [], fixedOpening }: { openings?: Jo
         </label>
       </div>
       {formError && (
-        <p role="alert" className="rounded-[var(--radius-md)] bg-[#FDECEA] px-4 py-3 text-sm text-danger">
+        <p role="alert" className="rounded-[var(--radius-md)] bg-danger-soft px-4 py-3 text-sm text-danger">
           {formError}
         </p>
       )}
-      <div className="flex justify-end">
+      <div className="flex justify-end border-t border-line pt-7">
         <Button type="submit" size="lg" icon="arrowRight" loading={isSubmitting}>
           {isSubmitting ? 'Submitting…' : 'Submit application'}
         </Button>

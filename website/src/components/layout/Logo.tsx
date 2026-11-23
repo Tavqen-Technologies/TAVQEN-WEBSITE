@@ -1,24 +1,51 @@
 import { Link } from 'react-router-dom'
 
-/** Tavqen wordmark: a geometric "T" mark with an accent wedge. */
-export function LogoMark({ size = 28, inverted = false }: { size?: number; inverted?: boolean }) {
+import { MARK_PATHS, MARK_VIEWBOX, markFills, type MarkTone } from '../../lib/brand'
+
+/** The Tavqen TQ symbol as inline SVG (crisp at any size, no request). */
+export function LogoMark({ size = 32, tone = 'color-light', className = '', title }: { size?: number; tone?: MarkTone; className?: string; title?: string }) {
+  const fills = markFills(tone)
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill={inverted ? '#FAFAF8' : '#171717'} />
-      <path d="M16 20h32v7H35.5v21h-7V27H16z" fill={inverted ? '#171717' : '#FAFAF8'} />
-      <path d="M38 34l10 0-10 14z" fill="#7354D8" />
+    <svg
+      width={size}
+      height={(size * 881) / 1030}
+      viewBox={MARK_VIEWBOX}
+      className={className}
+      role={title ? 'img' : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+      focusable="false"
+    >
+      {(Object.keys(MARK_PATHS) as (keyof typeof MARK_PATHS)[]).map((k) => (
+        <path key={k} d={MARK_PATHS[k]} fill={fills[k]} />
+      ))}
     </svg>
   )
 }
 
-export function Logo({ name = 'Tavqen', inverted = false }: { name?: string; inverted?: boolean }) {
+/**
+ * Horizontal lockup: symbol + "Tavqen" wordmark + "Technology" descriptor.
+ * The site is light, so 'color-light' (cyan + silver) is the default.
+ */
+export function Wordmark({ tone = 'color-light', size = 'md', name = 'Tavqen' }: { tone?: MarkTone; size?: 'sm' | 'md' | 'lg'; name?: string }) {
+  const onLight = tone !== 'mono-light'
+  const dims = { sm: { mark: 30, name: 'text-[1rem]', sub: 'text-[0.5rem]' }, md: { mark: 36, name: 'text-[1.125rem]', sub: 'text-[0.5625rem]' }, lg: { mark: 46, name: 'text-[1.5rem]', sub: 'text-[0.6875rem]' } }[size]
   return (
-    <Link to="/" className="group inline-flex items-center gap-2.5" aria-label={`${name} — home`}>
-      <LogoMark inverted={inverted} />
-      <span className={`font-display text-[1.0625rem] font-bold tracking-[-0.02em] ${inverted ? 'text-white' : 'text-ink'}`}>
-        {name}
-        <span className="text-accent">.</span>
+    <span className="inline-flex items-center gap-2.5">
+      <LogoMark size={dims.mark} tone={tone} />
+      <span className="flex flex-col leading-none">
+        <span className={`font-display font-bold tracking-[-0.02em] ${dims.name} ${onLight ? 'text-ink' : 'text-white'}`}>{name}</span>
+        <span className={`mt-[3px] font-display font-semibold tracking-[0.32em] uppercase ${dims.sub} ${onLight ? 'text-ocean' : 'text-white/80'}`}>Technology</span>
       </span>
+    </span>
+  )
+}
+
+/** Home link used in the header. */
+export function Logo({ name = 'Tavqen', tone = 'color-light' }: { name?: string; tone?: MarkTone }) {
+  return (
+    <Link to="/" className="group inline-flex shrink-0 items-center rounded-md" aria-label={`${name} Technology — home`}>
+      <Wordmark tone={tone} name={name} />
     </Link>
   )
 }

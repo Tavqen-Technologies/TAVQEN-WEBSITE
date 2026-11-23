@@ -1,6 +1,6 @@
 # Tavqen Technology — Website & CMS
 
-The official website of Tavqen Technology: a light, editorial, 3D-enhanced public site with seven pages, backed by a Django REST API, a custom React CMS at `/admin/`, and SQLite.
+The official website of Tavqen Technology: a pure light, white-canvas, 3D-enhanced public site (Ocean Blue and Electric Cyan as accents) with seven pages, backed by a Django REST API, a custom React CMS at `/admin/`, and SQLite.
 
 ```
 TAVQEN-WEBSITE/

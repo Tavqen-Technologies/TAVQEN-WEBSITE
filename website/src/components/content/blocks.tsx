@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 
 import type { PageContent, PageSection } from '../../lib/types'
 import { Reveal } from '../motion/Reveal'
+import { SplitHeading } from '../motion/SplitHeading'
+import { SceneFrame, type SceneName } from '../three/SceneFrame'
 import { LinkButton } from '../ui/Button'
 
 export function sec(page: PageContent | undefined, key: string): PageSection | undefined {
@@ -32,6 +34,7 @@ export function SectionHeader({
   action,
   as: Tag = 'h2',
   id,
+  size = 'md',
 }: {
   eyebrow?: string
   title?: string
@@ -41,30 +44,32 @@ export function SectionHeader({
   action?: ReactNode
   as?: 'h2' | 'h3'
   id?: string
+  size?: 'md' | 'sm'
 }) {
+  const titleCls = size === 'sm' ? 'text-display-sm' : 'text-display-md'
   if (align === 'split') {
     return (
-      <div className={`grid gap-6 md:grid-cols-12 md:items-end ${className}`}>
+      <div className={`grid gap-5 md:grid-cols-12 md:items-end md:gap-12 ${className}`}>
         <Reveal className="md:col-span-7">
-          {eyebrow && <p className="eyebrow mb-5">{eyebrow}</p>}
+          {eyebrow && <p className="eyebrow mb-4">{eyebrow}</p>}
           {title && (
-            <Tag id={id} className="text-display-md">
+            <Tag id={id} className={titleCls}>
               {title}
             </Tag>
           )}
         </Reveal>
-        <Reveal delay={0.1} className="md:col-span-5 md:pb-1">
-          {body && <p className="text-[1.0625rem] leading-relaxed text-ink-2">{body}</p>}
-          {action && <div className="mt-6">{action}</div>}
+        <Reveal delay={0.08} className="md:col-span-5 md:pb-1">
+          {body && <p className="max-w-[52ch] text-[1.0625rem] leading-relaxed text-ink-2">{body}</p>}
+          {action && <div className={body ? 'mt-5' : ''}>{action}</div>}
         </Reveal>
       </div>
     )
   }
   return (
     <Reveal className={`${align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl'} ${className}`}>
-      {eyebrow && <p className={`eyebrow mb-5 ${align === 'center' ? 'justify-center' : ''}`}>{eyebrow}</p>}
+      {eyebrow && <p className={`eyebrow mb-4 ${align === 'center' ? 'justify-center' : ''}`}>{eyebrow}</p>}
       {title && (
-        <Tag id={id} className="text-display-md">
+        <Tag id={id} className={titleCls}>
           {title}
         </Tag>
       )}
@@ -74,35 +79,125 @@ export function SectionHeader({
   )
 }
 
-/** Closing call-to-action band. Variant controls its composition per page. */
-export function CtaBand({ section, variant = 'dark' }: { section?: PageSection; variant?: 'dark' | 'lavender' }) {
+/**
+ * Compact page hero: statement + 3D scene side by side on desktop, stacked on
+ * mobile. Sized so the next section starts inside the first viewport.
+ */
+export function PageHero({
+  eyebrow,
+  title,
+  subtitle,
+  actions,
+  aside,
+  scene,
+  reverse = false,
+  sceneClassName = 'h-[280px] sm:h-[360px] lg:h-[480px]',
+  titleClassName = 'text-display-xl',
+}: {
+  eyebrow?: string
+  title: string
+  subtitle?: string
+  actions?: ReactNode
+  aside?: ReactNode
+  scene: SceneName
+  reverse?: boolean
+  sceneClassName?: string
+  titleClassName?: string
+}) {
+  return (
+    <section className="hero-pad hero-band relative overflow-hidden border-b border-line pb-12 md:pb-16" aria-labelledby="hero-heading">
+      <div className="grid-lines pointer-events-none absolute inset-0 opacity-70 [mask-image:radial-gradient(ellipse_70%_75%_at_50%_30%,#000,transparent)]" aria-hidden="true" />
+      <div className={`hero-glow pointer-events-none absolute inset-0 ${reverse ? '-scale-x-100' : ''}`} aria-hidden="true" />
+      <div className="container-page relative grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+        <div className={`relative z-10 lg:col-span-6 ${reverse ? 'lg:order-2' : ''}`}>
+          {eyebrow && (
+            <Reveal>
+              <p className="eyebrow">{eyebrow}</p>
+            </Reveal>
+          )}
+          <SplitHeading text={title} id="hero-heading" className={`mt-6 ${titleClassName}`} />
+          {subtitle && (
+            <Reveal delay={0.25}>
+              <p className="mt-6 max-w-[34rem] text-lead text-ink-2">{subtitle}</p>
+            </Reveal>
+          )}
+          {actions && (
+            <Reveal delay={0.35} className="mt-9 flex flex-wrap gap-3 sm:gap-4">
+              {actions}
+            </Reveal>
+          )}
+          {aside && (
+            <Reveal delay={0.45} className="mt-10">
+              {aside}
+            </Reveal>
+          )}
+        </div>
+        <div className={`relative lg:col-span-6 ${reverse ? 'lg:order-1' : ''} ${sceneClassName}`}>
+          <SceneFrame name={scene} className="h-full w-full" />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** The Q ring as a line drawing — brand motif for bands (decorative). */
+export function RingArt({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 400 400" className={className} aria-hidden="true">
+      <circle cx="200" cy="200" r="150" fill="none" stroke="var(--color-line-strong)" strokeWidth="1" />
+      <circle cx="200" cy="200" r="104" fill="none" stroke="var(--color-line)" strokeWidth="1" />
+      <path d="M88 300A150 150 0 0 1 116 76" fill="none" stroke="var(--color-cyan)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M258 258l82 82" stroke="var(--color-silver-deep)" strokeWidth="3" strokeLinecap="round" opacity=".8" />
+    </svg>
+  )
+}
+
+/** Closing call-to-action band. `feature` sits on an ocean-tinted panel; `quiet` on a plain surface. */
+export function CtaBand({
+  section,
+  variant = 'feature',
+  aside,
+}: {
+  section?: PageSection
+  variant?: 'feature' | 'quiet'
+  /** Optional content shown beside the CTA (e.g. a philosophy statement). */
+  aside?: ReactNode
+}) {
   const title = section?.title || 'Have an idea worth building?'
   const body = section?.body
   const label = section?.cta_label || 'Start a project'
   const url = section?.cta_url || '/contact'
-  const dark = variant === 'dark'
+  const feature = variant === 'feature'
   return (
-    <section className="container-page py-20 md:py-28" aria-labelledby="cta-heading">
+    <section className="container-page section" aria-labelledby="cta-heading">
       <Reveal>
         <div
-          className={`relative overflow-hidden rounded-[28px] px-7 py-14 sm:px-14 md:py-20 ${dark ? 'bg-ink text-white' : 'bg-lavender text-ink'}`}
+          className={`relative overflow-hidden rounded-[var(--radius-xl)] border px-7 py-11 sm:px-12 md:py-14 lg:px-14 ${
+            feature ? 'border-cyan/40 bg-[linear-gradient(120deg,var(--color-ice),var(--color-paper)_70%)]' : 'border-line bg-paper'
+          }`}
         >
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 ${dark ? 'opacity-[0.07]' : 'opacity-40'} [background-image:linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] [background-size:56px_56px] [mask-image:linear-gradient(to_left,#000,transparent_70%)]`}
-          />
-          {dark && <div aria-hidden="true" className="pointer-events-none absolute -right-24 -bottom-40 size-[460px] rounded-full bg-accent/40 blur-[110px]" />}
-          <div className="relative flex flex-col gap-10 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-2xl">
-              {section?.eyebrow && <p className={`eyebrow mb-5 ${dark ? '!text-white/60' : ''}`}>{section.eyebrow}</p>}
-              <h2 id="cta-heading" className={`text-display-lg ${dark ? '!text-white' : ''}`}>
+          <RingArt className="pointer-events-none absolute -top-24 -right-20 size-[340px] opacity-60 md:-right-8" />
+          <div className={`relative grid gap-10 ${aside ? 'lg:grid-cols-12 lg:items-center lg:gap-12' : 'md:grid-cols-12 md:items-end'}`}>
+            {aside && <div className="lg:col-span-6">{aside}</div>}
+            <div className={aside ? 'lg:col-span-6 lg:border-l lg:border-line lg:pl-12' : 'md:col-span-8'}>
+              {section?.eyebrow && <p className="eyebrow mb-4">{section.eyebrow}</p>}
+              <h2 id="cta-heading" className="text-display-md">
                 {title}
               </h2>
-              {body && <p className={`mt-5 max-w-lg text-[1.0625rem] leading-relaxed ${dark ? 'text-white/65' : 'text-ink-2'}`}>{body}</p>}
+              {body && <p className="mt-4 max-w-lg text-[1.0625rem] leading-relaxed text-ink-2">{body}</p>}
+              {aside && (
+                <LinkButton to={url} size="lg" icon="arrowUpRight" magnetic className="mt-8">
+                  {label}
+                </LinkButton>
+              )}
             </div>
-            <LinkButton to={url} size="lg" variant={dark ? 'accent' : 'primary'} icon="arrowUpRight" magnetic className="shrink-0">
-              {label}
-            </LinkButton>
+            {!aside && (
+              <div className="md:col-span-4 md:flex md:justify-end">
+                <LinkButton to={url} size="lg" icon="arrowUpRight" magnetic className="shrink-0">
+                  {label}
+                </LinkButton>
+              </div>
+            )}
           </div>
         </div>
       </Reveal>
@@ -111,14 +206,14 @@ export function CtaBand({ section, variant = 'dark' }: { section?: PageSection; 
 }
 
 /** Numbered list of steps/values with fine dividers. */
-export function NumberedList({ items, columns = 2 }: { items: { title: string; description?: string }[]; columns?: 2 | 3 | 4 }) {
-  const cols = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-2 lg:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4' }[columns]
+export function NumberedList({ items, columns = 2 }: { items: { title: string; description?: string }[]; columns?: 1 | 2 | 3 | 4 }) {
+  const cols = { 1: '', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-2 lg:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4' }[columns]
   return (
     <ol className={`grid gap-x-10 ${cols}`}>
       {items.map((item, i) => (
-        <Reveal as="li" key={item.title} delay={i * 0.05} className="border-t border-line py-7">
-          <span className="font-display text-sm font-semibold text-accent tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-          <h3 className="mt-3 text-[1.25rem] font-semibold tracking-tight">{item.title}</h3>
+        <Reveal as="li" key={item.title} delay={i * 0.04} className="border-t border-line py-6">
+          <span className="font-display text-xs font-bold text-accent tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+          <h3 className="mt-3 text-[1.125rem] font-semibold tracking-tight">{item.title}</h3>
           {item.description && <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-2">{item.description}</p>}
         </Reveal>
       ))}
@@ -126,32 +221,16 @@ export function NumberedList({ items, columns = 2 }: { items: { title: string; d
   )
 }
 
-/** Hero shell: text column + 3D column, with page-specific layout choices. */
-export function HeroShell({
-  children,
-  scene,
-  layout = 'split',
-  className = '',
-}: {
-  children: ReactNode
-  scene: ReactNode
-  layout?: 'split' | 'split-reverse' | 'stacked'
-  className?: string
-}) {
-  if (layout === 'stacked') {
-    return (
-      <section className={`relative overflow-hidden pt-32 md:pt-40 ${className}`}>
-        <div className="container-page relative z-10">{children}</div>
-        <div className="relative mt-4 h-[46vh] min-h-[320px] md:h-[56vh]">{scene}</div>
-      </section>
-    )
-  }
+/** Pill list of short labels (technologies, skills). */
+export function TagList({ items, label, className = '' }: { items: string[]; label?: string; className?: string }) {
+  if (!items.length) return null
   return (
-    <section className={`relative overflow-hidden pt-28 pb-10 md:pt-36 md:pb-16 ${className}`}>
-      <div className="container-page grid items-center gap-6 lg:grid-cols-12 lg:gap-10">
-        <div className={`relative z-10 lg:col-span-6 ${layout === 'split-reverse' ? 'lg:order-2' : ''}`}>{children}</div>
-        <div className={`relative h-[360px] sm:h-[440px] lg:col-span-6 lg:h-[580px] ${layout === 'split-reverse' ? 'lg:order-1' : ''}`}>{scene}</div>
-      </div>
-    </section>
+    <ul className={`flex flex-wrap gap-2 ${className}`} aria-label={label}>
+      {items.map((t) => (
+        <li key={t} className="rounded-full border border-line bg-canvas/50 px-3 py-1 text-xs text-ink-2">
+          {t}
+        </li>
+      ))}
+    </ul>
   )
 }

@@ -19,6 +19,8 @@ const paths: Record<string, string> = {
   file: 'M7 3h7l5 5v13H7zM14 3v5h5',
   alert: 'M12 8v5M12 16.5v.5M10.3 4l-7.6 13.2A2 2 0 0 0 4.4 20h15.2a2 2 0 0 0 1.7-2.8L13.7 4a2 2 0 0 0-3.4 0z',
   info: 'M12 11v6M12 7.5V8M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.3a6.5 6.5 0 0 1 3.5 5.7',
+  folder: 'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z',
   // Service glyphs
   web: 'M3 5h18v14H3zM3 9h18M6.5 7h.01M9 7h.01',
   mobile: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
@@ -62,10 +64,4 @@ export function Icon({ name, size = 20, strokeWidth = 1.6, ...rest }: IconProps)
   )
 }
 
-export function socialIcon(label: string): IconName {
-  const l = label.toLowerCase()
-  if (l.includes('linkedin')) return 'linkedin'
-  if (l.includes('github')) return 'github'
-  if (l === 'x' || l.includes('twitter')) return 'x'
-  return 'globe'
-}
+// Social platform logos live in SocialIcon.tsx (official brand marks).

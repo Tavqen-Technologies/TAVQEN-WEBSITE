@@ -1,149 +1,202 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { motion } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 import { CtaBand, RichText, SectionHeader, sec } from '../../components/content/blocks'
-import { ProductCard, ProjectCard } from '../../components/content/cards'
+import { WorkRow, kindStyle, lifecycleTone } from '../../components/content/cards'
 import { Seo } from '../../components/layout/Seo'
 import { Reveal } from '../../components/motion/Reveal'
 import { SplitHeading } from '../../components/motion/SplitHeading'
 import { SceneFrame } from '../../components/three/SceneFrame'
 import { LinkButton, TextLink } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
-import { CardSkeletons, EmptyState } from '../../components/ui/States'
+import { Badge, EmptyState, Skeleton } from '../../components/ui/States'
 import { useReducedMotion } from '../../lib/hooks'
-import type { PageSection, Service } from '../../lib/types'
+import type { PageSection, ProductSummary, ProjectSummary, Service } from '../../lib/types'
 import { usePageContent } from './usePageContent'
 
 gsap.registerPlugin(ScrollTrigger, useGSAP)
 
-function Ticker({ words }: { words: string[] }) {
-  const reduced = useReducedMotion()
-  if (!words.length) return null
-  const row = [...words, ...words]
+/**
+ * First-viewport routes for the four kinds of visitor, so nobody has to work
+ * out where to go: clients, product users, people evaluating the work, and
+ * job seekers.
+ */
+const START_ROUTES = [
+  { to: '/what-we-build', icon: 'software', title: 'I have a project in mind', text: 'What we build and how we work' },
+  { to: '/products', icon: 'product', title: 'I’m looking for a product', text: 'Software we make and maintain' },
+  { to: '/projects', icon: 'folder', title: 'I want to see your work', text: 'Client, internal and experimental projects' },
+  { to: '/careers', icon: 'users', title: 'I’d like to work here', text: 'Open roles and general applications' },
+] as const
+
+function StartHere() {
   return (
-    <div className="relative overflow-hidden border-y border-line py-5 [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)]" aria-hidden="true">
-      <div className={`flex w-max gap-12 ${reduced ? '' : 'animate-[ticker_48s_linear_infinite]'}`}>
-        {row.map((w, i) => (
-          <span key={i} className="flex items-center gap-12 font-display text-xl font-semibold tracking-tight whitespace-nowrap text-ink-3">
-            {w}
-            <span className="size-1.5 rounded-full bg-accent/60" />
-          </span>
+    <nav aria-labelledby="start-here-heading">
+      <h2 id="start-here-heading" className="mb-3.5 text-sm font-semibold text-ink">
+        Where would you like to start?
+      </h2>
+      <ul className="grid gap-px overflow-hidden rounded-[var(--radius-xl)] border border-line bg-line shadow-[var(--shadow-xs)] sm:grid-cols-2 lg:grid-cols-4">
+        {START_ROUTES.map((r) => (
+          <li key={r.to} className="bg-paper">
+            <Link to={r.to} className="group flex h-full min-h-[4.5rem] items-center gap-4 p-4 transition-colors hover:bg-raised sm:p-5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-line bg-paper text-accent transition-colors duration-300 group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent" aria-hidden="true">
+                <Icon name={r.icon} size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-[0.9375rem] leading-snug font-semibold tracking-tight text-ink">{r.title}</span>
+                <span className="mt-0.5 block text-[0.8125rem] leading-snug text-ink-2">{r.text}</span>
+              </span>
+              <Icon name="arrowRight" size={16} className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
+            </Link>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </nav>
   )
 }
 
-function IdentityPanel({ s, tone, to }: { s?: PageSection; tone: 'light' | 'lavender'; to: string }) {
+function IdentityCard({ s, to }: { s?: PageSection; to: string }) {
   if (!s) return null
   return (
-    <Reveal
-      className={`group relative flex h-full flex-col overflow-hidden rounded-[28px] border p-8 sm:p-10 md:p-12 ${
-        tone === 'lavender' ? 'border-transparent bg-lavender' : 'border-line bg-paper'
-      }`}
-    >
-      <p className="eyebrow">{s.eyebrow}</p>
-      <h3 className="mt-6 text-display-md">{s.title}</h3>
-      <p className="mt-5 max-w-md text-[1.0625rem] leading-relaxed text-ink-2">{s.body}</p>
+    <Reveal className="surface flex h-full flex-col p-7 md:p-8">
+      <p className="text-[0.6875rem] font-semibold tracking-[0.16em] text-ocean-light uppercase">{s.eyebrow}</p>
+      <h3 className="mt-4 text-[1.25rem] leading-snug font-semibold tracking-tight">{s.title}</h3>
+      {s.body && <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-2">{s.body}</p>}
       {s.items.length > 0 && (
-        <ul className="mt-8 grid gap-px overflow-hidden rounded-[var(--radius-lg)] border border-line/70 bg-line/70 sm:grid-cols-2">
+        <ul className="mt-6 space-y-3">
           {s.items.map((it) => (
-            <li key={it.title} className={`flex items-center gap-3 px-4 py-3.5 text-sm font-medium ${tone === 'lavender' ? 'bg-[#F2EEFD]' : 'bg-paper'}`}>
-              <Icon name="check" size={16} className="text-accent" />
+            <li key={it.title} className="flex items-center gap-3 text-sm font-medium text-ink">
+              <span className="flex size-5 items-center justify-center rounded-full bg-accent-soft text-accent">
+                <Icon name="check" size={12} strokeWidth={2.2} />
+              </span>
               {it.title}
             </li>
           ))}
         </ul>
       )}
-      <div className="mt-auto pt-10">
+      <div className="mt-auto pt-8">
         <TextLink to={s.cta_url || to}>{s.cta_label || 'Learn more'}</TextLink>
       </div>
     </Reveal>
   )
 }
 
-function ServiceIndex({ services }: { services: Service[] }) {
-  const [active, setActive] = useState<number | null>(null)
+/**
+ * Services as an editorial two-column list: icon, name and the CMS summary on
+ * fine dividers, each row linking to that service on What We Build. Rows read
+ * column by column on desktop, so the CMS display order is preserved.
+ */
+function ServiceList({ services }: { services: Service[] }) {
   return (
-    <ul className="border-b border-line" onMouseLeave={() => setActive(null)}>
+    <ul className="grid border-b border-line md:grid-flow-col md:grid-cols-2 md:gap-x-12 lg:gap-x-16" style={{ gridTemplateRows: `repeat(${Math.ceil(services.length / 2)}, auto)` }}>
       {services.map((s, i) => (
-        <li key={s.id} className="border-t border-line">
-          <Link
-            to={`/what-we-build#${s.slug}`}
-            onMouseEnter={() => setActive(i)}
-            onFocus={() => setActive(i)}
-            className="group grid grid-cols-[auto_1fr_auto] items-center gap-5 py-6 md:grid-cols-[64px_1fr_1.1fr_auto] md:gap-8"
-          >
-            <span className="font-display text-sm font-semibold text-ink-3 tabular-nums transition-colors group-hover:text-accent">{String(i + 1).padStart(2, '0')}</span>
-            <span className="font-display text-[clamp(1.25rem,1rem+1vw,1.875rem)] font-semibold tracking-tight transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:translate-x-2">
-              {s.title}
-            </span>
-            <motion.span
-              className="hidden text-[0.9375rem] leading-relaxed text-ink-2 md:block"
-              animate={{ opacity: active === null || active === i ? 1 : 0.35 }}
-              transition={{ duration: 0.3 }}
+        <Reveal as="li" key={s.id} delay={(i % 4) * 0.04} className="border-t border-line">
+          <Link to={`/what-we-build#${s.slug}`} className="group -mx-3 flex items-start gap-4 rounded-[var(--radius-md)] px-3 py-5 transition-colors hover:bg-raised/70 sm:gap-5 sm:py-6">
+            <span
+              className="flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-line bg-paper text-accent transition-colors duration-300 group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent"
+              aria-hidden="true"
             >
-              {s.summary}
-            </motion.span>
-            <span className="inline-flex size-10 items-center justify-center rounded-full border border-line transition-all duration-500 group-hover:border-accent group-hover:bg-accent group-hover:text-white">
-              <Icon name={s.icon} size={18} />
+              <Icon name={s.icon} size={20} />
             </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[1.0625rem] leading-snug font-semibold tracking-tight text-ink transition-colors group-hover:text-accent">{s.title}</span>
+              {s.summary && <span className="mt-1.5 line-clamp-2 block text-sm leading-relaxed text-ink-2">{s.summary}</span>}
+            </span>
+            <Icon name="arrowRight" size={17} className="mt-1 shrink-0 text-ink-3 transition-all duration-300 group-hover:translate-x-1 group-hover:text-accent" />
           </Link>
-        </li>
+        </Reveal>
       ))}
     </ul>
   )
 }
 
+function WorkColumn({
+  s,
+  fallbackEyebrow,
+  fallbackTitle,
+  to,
+  linkLabel,
+  loading,
+  children,
+  empty,
+}: {
+  s?: PageSection
+  fallbackEyebrow: string
+  fallbackTitle: string
+  to: string
+  linkLabel: string
+  loading: boolean
+  children: React.ReactNode
+  empty: React.ReactNode
+}) {
+  const id = `${to.slice(1)}-heading`
+  return (
+    <div aria-labelledby={id} role="region">
+      <div className="mb-7 flex items-end justify-between gap-6">
+        <div>
+          <p className="eyebrow mb-3">{s?.eyebrow ?? fallbackEyebrow}</p>
+          <h2 id={id} className="text-display-sm">
+            {s?.title ?? fallbackTitle}
+          </h2>
+        </div>
+        <TextLink to={to} className="shrink-0 pb-1">
+          {linkLabel}
+        </TextLink>
+      </div>
+      {loading ? (
+        <div className="space-y-3" role="status" aria-label="Loading">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
+      ) : (
+        children ?? empty
+      )}
+    </div>
+  )
+}
+
 /** Process steps with a scroll-scrubbed progress line (GSAP ScrollTrigger). */
 function Approach({ s }: { s?: PageSection }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLOListElement>(null)
   const reduced = useReducedMotion()
   useGSAP(
     () => {
       if (reduced || !ref.current) return
-      gsap.fromTo(
-        '[data-progress]',
-        { scaleX: 0 },
-        { scaleX: 1, ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top 75%', end: 'bottom 55%', scrub: 0.6 } },
-      )
-      gsap.utils.toArray<HTMLElement>('[data-step]').forEach((el, i) => {
-        gsap.fromTo(el, { opacity: 0.25 }, { opacity: 1, scrollTrigger: { trigger: ref.current, start: `top+=${i * 60} 70%`, end: `top+=${i * 60 + 80} 60%`, scrub: true } })
+      gsap.fromTo('[data-progress]', { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top 70%', end: 'bottom 55%', scrub: 0.6 } })
+      gsap.utils.toArray<HTMLElement>('[data-step]').forEach((el) => {
+        gsap.fromTo(el, { opacity: 0.55 },{ opacity: 1, scrollTrigger: { trigger: el, start: 'top 78%', end: 'top 62%', scrub: true } })
       })
     },
     { scope: ref, dependencies: [reduced, s?.items.length] },
   )
   if (!s) return null
   return (
-    <section className="container-page py-20 md:py-28" aria-labelledby="approach-heading">
+    <div>
       <SectionHeader eyebrow={s.eyebrow} title={s.title} body={s.body} id="approach-heading" />
-      <div ref={ref} className="relative mt-14">
-        <div className="absolute top-0 right-0 left-0 hidden h-px bg-line md:block" />
-        <div data-progress className="absolute top-0 right-0 left-0 hidden h-px origin-left bg-accent md:block" />
-        <ol className="grid gap-10 md:grid-cols-4 md:gap-8">
-          {s.items.map((it, i) => (
-            <li key={it.title} data-step className="relative md:pt-10">
-              <span className="absolute top-[-5px] left-0 hidden size-[11px] rounded-full border-2 border-accent bg-canvas md:block" />
-              <span className="font-display text-sm font-semibold text-accent">{String(i + 1).padStart(2, '0')}</span>
-              <h3 className="mt-3 text-xl font-semibold tracking-tight">{it.title}</h3>
-              <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-2">{it.description}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
+      <ol ref={ref} className="relative mt-10 space-y-2 pl-14">
+        <span className="absolute top-2 bottom-2 left-[15px] w-px bg-line" aria-hidden="true" />
+        <span data-progress className="absolute top-2 bottom-2 left-[15px] w-px origin-top bg-accent" aria-hidden="true" />
+        {s.items.map((it, i) => (
+          <li key={it.title} data-step className="relative py-4">
+            <span className="absolute top-4 -left-14 flex size-[31px] items-center justify-center rounded-full border border-accent/60 bg-canvas font-display text-xs font-bold text-accent tabular-nums">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <h3 className="text-[1.0625rem] font-semibold tracking-tight">{it.title}</h3>
+            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-2">{it.description}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
 export default function HomePage() {
   const { page, hero, isLoading } = usePageContent('home')
   const services = page?.services ?? []
-  const products = page?.featured_products ?? []
-  const projects = page?.featured_projects ?? []
+  const products: ProductSummary[] = page?.featured_products ?? []
+  const projects: ProjectSummary[] = page?.featured_projects ?? []
   const intro = sec(page, 'intro')
   const capabilities = sec(page, 'capabilities')
   const philosophy = sec(page, 'philosophy')
@@ -156,22 +209,23 @@ export default function HomePage() {
       <Seo
         title={hero.seo_title || undefined}
         description={hero.seo_description || hero.hero_subtitle}
-        jsonLd={{ '@context': 'https://schema.org', '@type': 'Organization', name: 'Tavqen Technology', url: typeof window !== 'undefined' ? window.location.origin : undefined }}
+        jsonLd={{ '@context': 'https://schema.org', '@type': 'Organization', name: 'Tavqen Technology', url: typeof window !== 'undefined' ? window.location.origin : undefined, logo: typeof window !== 'undefined' ? `${window.location.origin}/brand/tavqen-icon-512.png` : undefined }}
       />
 
-      {/* 1 — Hero */}
-      <section className="relative min-h-[100svh] overflow-hidden pt-24 md:pt-28" aria-labelledby="hero-heading">
-        <div className="grid-lines pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_70%_60%_at_70%_40%,#000,transparent)]" aria-hidden="true" />
-        <div className="container-page relative grid min-h-[calc(100svh-7rem)] items-center gap-4 lg:grid-cols-12">
-          <div className="relative z-10 pt-6 lg:col-span-7 lg:pt-0">
+      {/* 1 — Hero: who we are, what we do, what makes us different, where to go next */}
+      <section className="relative overflow-hidden pt-24 pb-12 md:pt-28 lg:pb-14" aria-labelledby="hero-heading">
+        <div className="grid-lines pointer-events-none absolute inset-0 opacity-80 [mask-image:radial-gradient(ellipse_75%_70%_at_65%_40%,#000,transparent)]" aria-hidden="true" />
+        <div className="hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="container-page relative grid items-center gap-6 lg:min-h-[min(calc(100svh-16rem),620px)] lg:grid-cols-12 lg:gap-10">
+          <div className="relative z-10 pt-8 lg:col-span-5 lg:pt-0">
             <Reveal>
               <p className="eyebrow">{hero.hero_eyebrow}</p>
             </Reveal>
-            <SplitHeading text={hero.hero_title} id="hero-heading" className="mt-7 max-w-[13ch] text-display-xl" />
-            <Reveal delay={0.35}>
-              <p className="mt-7 max-w-xl text-lead text-ink-2">{hero.hero_subtitle}</p>
+            <SplitHeading text={hero.hero_title} id="hero-heading" className="mt-6 max-w-[13ch] text-display-xl" />
+            <Reveal delay={0.3}>
+              <p className="mt-6 max-w-[30rem] text-lead text-ink-2">{hero.hero_subtitle}</p>
             </Reveal>
-            <Reveal delay={0.5} className="mt-10 flex flex-wrap gap-3">
+            <Reveal delay={0.4} className="mt-9 flex flex-wrap gap-3 sm:gap-4">
               <LinkButton to={hero.hero_cta_url || '/contact'} size="lg" icon="arrowUpRight" magnetic>
                 {hero.hero_cta_label || 'Start a project'}
               </LinkButton>
@@ -182,136 +236,164 @@ export default function HomePage() {
               )}
             </Reveal>
           </div>
-          <div className="relative h-[46vh] min-h-[340px] lg:absolute lg:top-0 lg:right-[-4%] lg:bottom-0 lg:h-auto lg:w-[56%]">
+          <div className="relative h-[280px] sm:h-[420px] lg:col-span-7 lg:h-[min(calc(100svh-16rem),580px)]">
             <SceneFrame name="home" className="h-full w-full" />
           </div>
         </div>
-        <div className="relative z-10 mt-6">
-          <Ticker words={services.map((s) => s.title)} />
-        </div>
+        <Reveal delay={0.5} className="container-page relative z-10 mt-8 lg:mt-6">
+          <StartHere />
+        </Reveal>
       </section>
 
-      {/* 2 — Introduction */}
-      {intro && (
-        <section className="container-page py-24 md:py-36" aria-label="Introduction">
-          <div className="grid gap-10 md:grid-cols-12">
-            <Reveal className="md:col-span-3">
-              <p className="eyebrow">{intro.eyebrow}</p>
-            </Reveal>
-            <div className="md:col-span-9">
-              <Reveal>
-                <h2 className="text-display-lg max-w-[18ch]">{intro.title}</h2>
-              </Reveal>
-              <Reveal delay={0.1}>
-                <RichText text={intro.body} className="mt-8 max-w-2xl text-lead text-ink-2" />
-              </Reveal>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 3 & 4 — Two identities, equal weight */}
-      <section className="container-page pb-20 md:pb-28" aria-label="Our two identities">
-        <div className="grid gap-5 lg:grid-cols-2">
-          <IdentityPanel s={sec(page, 'studio')} tone="light" to="/what-we-build" />
-          <IdentityPanel s={sec(page, 'product_company')} tone="lavender" to="/products" />
-        </div>
-      </section>
-
-      {/* 5 — What we build */}
-      <section className="container-page py-20 md:py-28" aria-labelledby="wwb-heading">
+      {/* 2 — What we build: the CMS service records, right after the routes above */}
+      <section className="container-page section pb-0" aria-labelledby="wwb-heading">
         <SectionHeader
           align="split"
           eyebrow={wwb?.eyebrow ?? 'What we build'}
           title={wwb?.title ?? 'A full range of digital capability.'}
           body={wwb?.body}
           id="wwb-heading"
-          action={<TextLink to="/what-we-build">All capabilities</TextLink>}
+          action={<TextLink to="/what-we-build">Explore all services</TextLink>}
         />
-        <div className="mt-14">{services.length > 0 ? <ServiceIndex services={services} /> : isLoading ? <CardSkeletons count={3} /> : null}</div>
-      </section>
-
-      {/* 6 — Featured products */}
-      <section className="bg-mist/60 py-20 md:py-28" aria-labelledby="fp-heading">
-        <div className="container-page">
-          <SectionHeader align="split" eyebrow={fp?.eyebrow ?? 'Products'} title={fp?.title ?? 'Tools we design and maintain.'} id="fp-heading" action={<TextLink to="/products">View products</TextLink>} />
-          <div className="mt-12">
-            {isLoading ? (
-              <CardSkeletons />
-            ) : products.length ? (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {products.map((p) => (
-                  <ProductCard key={p.id} product={p} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState title="Products are on the way." body={fp?.body} compact />
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 7 — Featured projects */}
-      <section className="container-page py-20 md:py-28" aria-labelledby="fj-heading">
-        <SectionHeader align="split" eyebrow={fj?.eyebrow ?? 'Projects'} title={fj?.title ?? 'Selected work.'} id="fj-heading" action={<TextLink to="/projects">All projects</TextLink>} />
-        <div className="mt-12">
-          {isLoading ? (
-            <CardSkeletons count={2} />
-          ) : projects.length ? (
-            <div className="grid gap-x-8 gap-y-14 md:grid-cols-2">
-              {projects.map((p, i) => (
-                <Reveal key={p.id} delay={i * 0.08} className={i % 2 === 1 ? 'md:mt-24' : ''}>
-                  <ProjectCard project={p} size="lg" />
-                </Reveal>
+        <div className="mt-10 md:mt-12">
+          {services.length > 0 ? (
+            <ServiceList services={services} />
+          ) : isLoading ? (
+            <div className="grid gap-x-12 md:grid-cols-2" role="status" aria-label="Loading services">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="my-3 h-20" />
               ))}
             </div>
-          ) : (
-            <EmptyState title="Case studies coming soon." body={fj?.body} compact action={<LinkButton to="/contact" variant="secondary" size="sm">Start a project</LinkButton>} />
-          )}
+          ) : null}
         </div>
       </section>
 
-      {/* 8 — Technology capabilities */}
-      {capabilities && (
-        <section className="container-page py-20 md:py-28" aria-labelledby="cap-heading">
-          <SectionHeader eyebrow={capabilities.eyebrow} title={capabilities.title} body={capabilities.body} id="cap-heading" />
-          <div className="mt-14 grid overflow-hidden rounded-[var(--radius-xl)] border border-line bg-line sm:grid-cols-2 lg:grid-cols-3" style={{ gap: 1 }}>
-            {capabilities.items.map((it, i) => (
-              <Reveal key={it.title} delay={i * 0.04} className="group bg-paper p-8 transition-colors duration-500 hover:bg-[#FDFCFF]">
-                <span className="font-display text-xs font-semibold tracking-[0.14em] text-ink-3 uppercase">{String(i + 1).padStart(2, '0')}</span>
-                <h3 className="mt-8 text-xl font-semibold tracking-tight">{it.title}</h3>
-                <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-2">{it.description}</p>
-                <span className="mt-6 block h-px w-8 bg-accent transition-all duration-500 group-hover:w-16" />
-              </Reveal>
-            ))}
+      {/* 3 — Two disciplines, one standard */}
+      <section className="container-page section" aria-labelledby="intro-heading">
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
+          <Reveal className="lg:col-span-5">
+            <p className="eyebrow mb-4">{intro?.eyebrow ?? 'Tavqen Technology'}</p>
+            <h2 id="intro-heading" className="text-display-md">
+              {intro?.title ?? 'Two disciplines. One standard of craft.'}
+            </h2>
+            <RichText text={intro?.body} className="mt-5 text-[1.0625rem] leading-relaxed text-ink-2" />
+          </Reveal>
+          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-7">
+            <IdentityCard s={sec(page, 'studio')} to="/what-we-build" />
+            <IdentityCard s={sec(page, 'product_company')} to="/products" />
+          </div>
+        </div>
+      </section>
+
+      {/* 4 — Featured work: products and projects side by side */}
+      <section className="section border-y border-line bg-mist/60" aria-label="Featured work">
+        <div className="container-page grid gap-14 lg:grid-cols-2 lg:gap-16">
+          <WorkColumn
+            s={fp}
+            fallbackEyebrow="Products"
+            fallbackTitle="Tools we design and maintain."
+            to="/products"
+            linkLabel="View products"
+            loading={isLoading}
+            empty={<EmptyState align="left" title="Products are on the way." body={fp?.body} compact />}
+          >
+            {products.length > 0 ? (
+              <ul className="space-y-3">
+                {/* Real product records chosen in CMS → Home → featured_products, in that order (published only). */}
+                {products.slice(0, 4).map((p) => (
+                  <li key={p.id}>
+                    <WorkRow
+                      to={`/products/${p.slug}`}
+                      title={p.name}
+                      text={p.tagline || p.summary}
+                      media={p.logo ?? p.cover}
+                      badge={
+                        <>
+                          <Badge tone={lifecycleTone[p.lifecycle]}>{p.lifecycle_label}</Badge>
+                          {p.category && <Badge tone="muted">{p.category.name}</Badge>}
+                        </>
+                      }
+                      meta={p.platforms.slice(0, 2).join(' · ')}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </WorkColumn>
+          <WorkColumn
+            s={fj}
+            fallbackEyebrow="Projects"
+            fallbackTitle="Selected work."
+            to="/projects"
+            linkLabel="All projects"
+            loading={isLoading}
+            empty={
+              <EmptyState
+                align="left"
+                title="Case studies coming soon."
+                body={fj?.body}
+                compact
+                action={
+                  <LinkButton to="/contact" variant="secondary" size="sm">
+                    Start a project
+                  </LinkButton>
+                }
+              />
+            }
+          >
+            {projects.length > 0 ? (
+              <ul className="space-y-3">
+                {projects.slice(0, 3).map((p) => (
+                  <li key={p.id}>
+                    <WorkRow to={`/projects/${p.slug}`} title={p.title} text={p.summary} media={p.cover} badge={<Badge tone={kindStyle[p.kind]?.tone ?? 'neutral'}>{p.kind_label}</Badge>} meta={p.year ? String(p.year) : undefined} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </WorkColumn>
+        </div>
+      </section>
+
+      {/* 5 — How we work + technology foundations */}
+      {(sec(page, 'approach') || capabilities) && (
+        <section className="container-page section" aria-label="How we work">
+          <div className="grid gap-14 lg:grid-cols-12 lg:gap-16">
+            <div className="lg:col-span-5">
+              <Approach s={sec(page, 'approach')} />
+            </div>
+            {capabilities && (
+              <div className="lg:col-span-7">
+                <SectionHeader eyebrow={capabilities.eyebrow} title={capabilities.title} body={capabilities.body} id="cap-heading" />
+                <ul className="mt-10 grid overflow-hidden rounded-[var(--radius-xl)] border border-line bg-line sm:grid-cols-2" style={{ gap: 1 }}>
+                  {capabilities.items.map((it, i) => (
+                    <Reveal as="li" key={it.title} delay={i * 0.03} className="group bg-paper p-6 transition-colors duration-500 hover:bg-raised/60 md:p-7">
+                      <div className="flex items-center gap-3">
+                        <span className="h-4 w-[3px] rounded-full bg-accent transition-all duration-500 group-hover:h-5" aria-hidden="true" />
+                        <h3 className="text-[1.0625rem] font-semibold tracking-tight">{it.title}</h3>
+                      </div>
+                      <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{it.description}</p>
+                    </Reveal>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      {/* 9 — Development approach */}
-      <Approach s={sec(page, 'approach')} />
-
-      {/* 10 — Philosophy */}
-      {philosophy && (
-        <section className="relative overflow-hidden py-24 md:py-36" aria-labelledby="philosophy-heading">
-          <div className="container-page text-center">
-            <Reveal>
-              <p className="eyebrow justify-center">{philosophy.eyebrow}</p>
-            </Reveal>
-            <Reveal delay={0.05}>
-              <h2 id="philosophy-heading" className="mx-auto mt-8 max-w-[20ch] text-display-lg">
-                {philosophy.title}
-              </h2>
-            </Reveal>
-            <Reveal delay={0.12}>
-              <p className="mx-auto mt-8 max-w-2xl text-lead text-ink-2">{philosophy.body}</p>
-            </Reveal>
-          </div>
-        </section>
-      )}
-
-      {/* 11 — CTA */}
-      <CtaBand section={sec(page, 'cta')} />
+      {/* 6 — Philosophy + closing call to action */}
+      <CtaBand
+        section={sec(page, 'cta')}
+        aside={
+          philosophy && (
+            <div>
+              <p className="eyebrow mb-4">{philosophy.eyebrow}</p>
+              <p className="font-display text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)] leading-tight font-bold tracking-[-0.025em] text-ink">{philosophy.title}</p>
+              {philosophy.body && <p className="mt-5 max-w-md text-[0.9375rem] leading-relaxed text-ink-2">{philosophy.body}</p>}
+            </div>
+          )
+        }
+      />
     </>
   )
 }

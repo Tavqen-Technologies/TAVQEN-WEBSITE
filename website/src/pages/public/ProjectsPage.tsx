@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useSearchParams } from 'react-router-dom'
 
 import { CtaBand, sec } from '../../components/content/blocks'
-import { ProjectCard } from '../../components/content/cards'
+import { ProjectCard, kindStyle } from '../../components/content/cards'
 import { Seo } from '../../components/layout/Seo'
 import { Reveal } from '../../components/motion/Reveal'
 import { SplitHeading } from '../../components/motion/SplitHeading'
@@ -56,50 +56,62 @@ export default function ProjectsPage() {
     <>
       <Seo title={hero.seo_title || hero.title} description={hero.seo_description || hero.hero_subtitle} />
 
-      {/* Hero — full-bleed gallery, statement anchored bottom-left */}
-      <section className="relative h-[92svh] min-h-[600px] overflow-hidden" aria-labelledby="hero-heading">
+      {/* Hero — full-bleed gallery, statement and kind legend anchored bottom-left */}
+      <section className="relative h-[min(78svh,640px)] min-h-[540px] overflow-hidden" aria-labelledby="hero-heading">
         <SceneFrame name="projects" className="absolute inset-0" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[50%] bg-gradient-to-t from-canvas via-canvas/80 to-transparent lg:hidden" aria-hidden="true" />
-        <div className="container-page relative flex h-full flex-col justify-end pb-14 md:pb-20">
-          <div className="max-w-3xl">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas via-canvas/70 to-transparent max-lg:via-canvas/85" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-canvas to-transparent" aria-hidden="true" />
+        <div className="container-page relative flex h-full flex-col justify-end pb-12 md:pb-16">
+          <div className="max-w-2xl">
             <Reveal>
               <p className="eyebrow">{hero.hero_eyebrow}</p>
             </Reveal>
             <SplitHeading text={hero.hero_title} id="hero-heading" className="mt-6 text-display-xl" />
             <Reveal delay={0.3}>
-              <p className="mt-6 max-w-xl text-lead text-ink-2">{hero.hero_subtitle}</p>
+              <p className="mt-6 max-w-[34rem] text-lead text-ink-2">{hero.hero_subtitle}</p>
+            </Reveal>
+            <Reveal delay={0.4}>
+              <ul className="mt-9 flex flex-wrap gap-x-8 gap-y-3 text-sm" aria-label="Project types">
+                {(['client', 'internal', 'experimental'] as const).map((k) => (
+                  <li key={k} className="flex items-center gap-2.5 text-ink-2">
+                    <span className={`h-[3px] w-5 rounded-full ${kindStyle[k].bar}`} aria-hidden="true" />
+                    <span className="font-medium text-ink capitalize">{k}</span>
+                    <span className="hidden text-ink-3 sm:inline">— {kindStyle[k].note}</span>
+                  </li>
+                ))}
+              </ul>
             </Reveal>
           </div>
         </div>
       </section>
 
       {featured && (
-        <section className="container-page py-16 md:py-24" aria-label="Featured project">
-          <p className="eyebrow mb-8">Featured</p>
+        <section className="container-page section-sm pb-0" aria-label="Featured project">
+          <p className="eyebrow mb-6">Featured</p>
           <Reveal>
             <ProjectCard project={featured} size="lg" />
           </Reveal>
         </section>
       )}
 
-      <section className="container-page py-14 md:py-20" aria-labelledby="directory-heading">
-        <div className="flex flex-col gap-6 border-b border-line pb-8 md:flex-row md:items-end md:justify-between">
+      <section className="container-page section-sm" aria-labelledby="directory-heading">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
           <div>
-            <h2 id="directory-heading" className="text-display-md">
+            <h2 id="directory-heading" className="text-display-sm">
               All projects
             </h2>
             <p className="mt-2 text-sm text-ink-2" aria-live="polite">
               {projects.isLoading ? 'Loading projects…' : `${total} ${total === 1 ? 'project' : 'projects'}${filtered ? ' match your filters' : ''}`}
             </p>
           </div>
-          <SearchInput value={search} onChange={(v) => update('q', v)} label="Search projects" className="w-full md:w-80" />
+          <SearchInput value={search} onChange={(v) => update('q', v)} label="Search projects" className="w-full lg:w-96" />
         </div>
-        <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mt-8 flex flex-col gap-4 border-b border-line pb-7 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
           <FilterChips label="Filter by project type" value={kind} onChange={(v) => update('type', v)} options={KINDS} />
           <FilterChips label="Filter by stage" value={progress} onChange={(v) => update('stage', v)} options={PROGRESS} />
         </div>
         {cats.length > 0 && (
-          <div className="mt-3">
+          <div className="mt-5">
             <FilterChips
               label="Filter by category"
               value={category}
@@ -109,7 +121,7 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        <div className="mt-12">
+        <div className="mt-10">
           {projects.isLoading ? (
             <CardSkeletons count={4} className="lg:grid-cols-2" />
           ) : projects.isError ? (
@@ -129,9 +141,9 @@ export default function ProjectsPage() {
             />
           ) : (
             <>
-              <motion.ul layout className="grid gap-x-8 gap-y-16 md:grid-cols-2">
+              <motion.ul layout className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7">
                 <AnimatePresence mode="popLayout">
-                  {rest.map((p, i) => (
+                  {rest.map((p) => (
                     <motion.li
                       key={p.id}
                       layout
@@ -139,14 +151,13 @@ export default function ProjectsPage() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                      className={i % 2 === 1 ? 'md:mt-20' : ''}
                     >
                       <ProjectCard project={p} />
                     </motion.li>
                   ))}
                 </AnimatePresence>
               </motion.ul>
-              <div className="mt-16">
+              <div className="mt-12">
                 <Pagination page={pageNum} count={total} pageSize={24} onChange={(p) => update('page', String(p))} />
               </div>
             </>

@@ -103,7 +103,7 @@ function SubmissionList({ cfg }: { cfg: Config }) {
   return (
     <>
       <PageHeader title={cfg.title} description={cfg.description} />
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <input type="search" aria-label={`Search ${cfg.title}`} placeholder="Search name, email…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className={`${inputCls} sm:w-72`} />
         <select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} className={`${inputCls} sm:w-44`}>
           <option value="">All statuses</option>
@@ -130,12 +130,12 @@ function SubmissionList({ cfg }: { cfg: Config }) {
         <div className="overflow-hidden rounded-xl border border-line bg-paper">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-[#FBFAFD] text-xs font-semibold tracking-wide text-ink-2 uppercase">
+              <thead className="bg-raised text-xs font-semibold tracking-wide text-ink-2 uppercase">
                 <tr>
-                  <th scope="col" className="px-4 py-3">From</th>
-                  <th scope="col" className="px-4 py-3">{cfg.key === 'inquiries' ? 'Type' : 'Position'}</th>
-                  <th scope="col" className="px-4 py-3">Status</th>
-                  <th scope="col" className="px-4 py-3">Received</th>
+                  <th scope="col" className="px-5 py-3.5">From</th>
+                  <th scope="col" className="px-5 py-3.5">{cfg.key === 'inquiries' ? 'Type' : 'Position'}</th>
+                  <th scope="col" className="px-5 py-3.5">Status</th>
+                  <th scope="col" className="px-5 py-3.5">Received</th>
                 </tr>
               </thead>
               <tbody>
@@ -145,18 +145,18 @@ function SubmissionList({ cfg }: { cfg: Config }) {
                   <EmptyRow colSpan={4} title={`No ${cfg.title.toLowerCase()} ${q || status || type ? 'match your filters' : 'yet'}.`} />
                 ) : (
                   rows.map((r) => (
-                    <tr key={r.id} className={`border-t border-line hover:bg-[#FBFAFD] ${r.status === 'new' ? 'font-medium' : ''}`}>
-                      <td className="px-4 py-3">
+                    <tr key={r.id} className={`border-t border-line hover:bg-raised ${r.status === 'new' ? 'font-medium' : ''}`}>
+                      <td className="px-5 py-3.5">
                         <Link to={`/admin/${cfg.key}/${r.id}`} className="hover:text-accent">
                           {r.name}
                           <span className="block text-xs font-normal text-ink-2">{r.email}</span>
                         </Link>
                       </td>
-                      <td className="px-4 py-3 text-ink-2">{cfg.subtitle(r)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5 text-ink-2">{cfg.subtitle(r)}</td>
+                      <td className="px-5 py-3.5">
                         <StatusBadge status={r.status} />
                       </td>
-                      <td className="px-4 py-3 text-ink-2">{formatDate(r.created_at, true)}</td>
+                      <td className="px-5 py-3.5 text-ink-2">{formatDate(r.created_at, true)}</td>
                     </tr>
                   ))
                 )}
@@ -164,7 +164,7 @@ function SubmissionList({ cfg }: { cfg: Config }) {
             </table>
           </div>
           {(list.data?.count ?? 0) > 25 && (
-            <div className="border-t border-line p-3">
+            <div className="border-t border-line p-4">
               <Pagination page={page} count={list.data!.count} pageSize={25} onChange={setPage} />
             </div>
           )}
@@ -222,7 +222,7 @@ function SubmissionDetail({ cfg }: { cfg: Config }) {
     <>
       <PageHeader
         back={
-          <Link to={`/admin/${cfg.key}`} className="mb-2 inline-flex items-center gap-1 text-xs text-ink-2 hover:text-ink">
+          <Link to={`/admin/${cfg.key}`} className="mb-3 inline-flex items-center gap-1.5 text-xs text-ink-2 hover:text-ink">
             <Icon name="arrowLeft" size={14} /> {cfg.title}
           </Link>
         }
@@ -230,10 +230,10 @@ function SubmissionDetail({ cfg }: { cfg: Config }) {
         description={cfg.subtitle(r)}
         actions={<StatusBadge status={r.status} />}
       />
-      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
-          <Card className="p-6">
-            <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+      <div className="grid gap-7 xl:grid-cols-[1fr_340px] xl:gap-8">
+        <div className="space-y-7">
+          <Card className="p-6 md:p-7">
+            <dl className="grid gap-x-10 gap-y-4 text-sm sm:grid-cols-2">
               {cfg.detail(r).map(([k, v]) => (
                 <div key={k} className="flex flex-col">
                   <dt className="text-xs text-ink-3">{k}</dt>
@@ -242,12 +242,12 @@ function SubmissionDetail({ cfg }: { cfg: Config }) {
               ))}
             </dl>
           </Card>
-          <Card className="p-6">
+          <Card className="p-6 md:p-7">
             <h2 className="text-sm font-semibold tracking-wide text-ink-2 uppercase">{body.label}</h2>
             <p className="mt-3 text-[0.9375rem] leading-relaxed whitespace-pre-wrap">{body.text}</p>
           </Card>
           {cfg.key === 'applications' && r.has_resume ? (
-            <Card className="flex items-center justify-between gap-4 p-6">
+            <Card className="flex items-center justify-between gap-6 p-6 md:p-7">
               <div className="flex items-center gap-3">
                 <Icon name="file" size={22} className="text-accent" />
                 <div>
@@ -255,14 +255,14 @@ function SubmissionDetail({ cfg }: { cfg: Config }) {
                   <p className="text-xs text-ink-2">Stored privately — only administrators can download it.</p>
                 </div>
               </div>
-              <a href={`${API_BASE}/admin/applications/${r.id}/resume/`} className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[0.8125rem] font-medium text-white hover:bg-[#2a2a2a]">
+              <a href={`${API_BASE}/admin/applications/${r.id}/resume/`} className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-md)] bg-accent px-4 text-[0.8125rem] font-semibold text-on-accent hover:bg-accent-hover">
                 <Icon name="download" size={14} /> Download
               </a>
             </Card>
           ) : null}
         </div>
-        <aside className="space-y-4">
-          <Card className="space-y-4 p-5">
+        <aside className="space-y-5">
+          <Card className="space-y-5 p-6">
             <FieldShell label="Status" htmlFor="sub-status">
               <select id="sub-status" value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls}>
                 {cfg.statuses.map((s) => (
@@ -279,7 +279,7 @@ function SubmissionDetail({ cfg }: { cfg: Config }) {
               Save changes
             </Button>
           </Card>
-          <Card className="p-5">
+          <Card className="p-6">
             <Button size="sm" variant="danger" onClick={() => setConfirm(true)}>
               Delete {cfg.singular}
             </Button>

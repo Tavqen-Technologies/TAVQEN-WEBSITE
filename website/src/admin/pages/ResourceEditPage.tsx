@@ -28,7 +28,7 @@ export function groupFields(fields: FieldDef[]) {
 
 export function FieldGrid({ fields, values, errors, onChange, disabled }: { fields: FieldDef[]; values: Row; errors: Record<string, string>; onChange: (name: string, v: unknown) => void; disabled?: boolean }) {
   return (
-    <div className="grid gap-5 md:grid-cols-2">
+    <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
       {fields.map((f) => (
         <div key={f.name} className={f.wide || ['textarea', 'items', 'gallery', 'downloads', 'links', 'tags', 'relationMulti'].includes(f.type) ? 'md:col-span-2' : ''}>
           <FieldInput field={f} value={values[f.name]} onChange={(v) => onChange(f.name, v)} error={errors[f.name]} disabled={disabled} />
@@ -158,7 +158,7 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
     >
       <PageHeader
         back={
-          <Link to={`/admin/${def.key}`} className="mb-2 inline-flex items-center gap-1 text-xs text-ink-2 hover:text-ink">
+          <Link to={`/admin/${def.key}`} className="mb-3 inline-flex items-center gap-1.5 text-xs text-ink-2 hover:text-ink">
             <Icon name="arrowLeft" size={14} /> {def.label}
           </Link>
         }
@@ -184,20 +184,20 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
         }
       />
       {editorLocked && (
-        <p role="status" className="mb-5 rounded-lg border border-[#F2D99B] bg-[#FFF8E6] px-4 py-3 text-sm text-warning">
+        <p role="status" className="mb-6 rounded-lg border border-warning/30 bg-warning-soft px-5 py-3.5 text-sm text-warning">
           This item is {status}. Editors can only edit drafts — ask an administrator to unpublish it first.
         </p>
       )}
       {!canWrite && (
-        <p role="status" className="mb-5 rounded-lg border border-line bg-mist px-4 py-3 text-sm text-ink-2">
+        <p role="status" className="mb-6 rounded-lg border border-line bg-mist px-5 py-3.5 text-sm text-ink-2">
           You can view this module, but only administrators can change it.
         </p>
       )}
-      <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
-        <div className="space-y-6">
+      <div className="grid gap-7 xl:grid-cols-[1fr_320px] xl:gap-8">
+        <div className="space-y-7">
           {groupFields(def.fields).map((g) => (
-            <Card key={g.name} className="p-6">
-              <h2 className="mb-5 text-sm font-semibold tracking-wide text-ink-2 uppercase">{g.name}</h2>
+            <Card key={g.name} className="p-6 md:p-8">
+              <h2 className="mb-6 text-sm font-semibold tracking-wide text-ink-2 uppercase">{g.name}</h2>
               <FieldGrid
                 fields={g.fields}
                 values={values}
@@ -211,9 +211,9 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
             </Card>
           ))}
         </div>
-        <aside className="space-y-4">
+        <aside className="space-y-5">
           {!isNew && (
-            <Card className="p-5 text-sm">
+            <Card className="p-6 text-sm">
               {def.publishable && (
                 <div className="flex items-center justify-between">
                   <span className="text-ink-2">Status</span>
@@ -253,7 +253,7 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
             </Card>
           )}
           {!isNew && user?.permissions.delete && canWrite && (
-            <Card className="p-5">
+            <Card className="p-6">
               <p className="text-sm font-medium">Danger zone</p>
               <p className="mt-1 text-xs text-ink-2">Deleting is permanent.</p>
               <Button type="button" size="sm" variant="danger" className="mt-3" onClick={() => setConfirmDelete(true)}>

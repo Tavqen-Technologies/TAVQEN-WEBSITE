@@ -65,25 +65,25 @@ export function AdminLayout() {
 
   const sidebar = (
     <nav aria-label="CMS" className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-5">
-        <LogoMark size={28} inverted />
+      <div className="flex h-[4.5rem] items-center gap-3.5 border-b border-line px-6">
+        <LogoMark size={30} />
         <div className="leading-tight">
-          <p className="font-display text-sm font-bold text-white">Tavqen CMS</p>
-          <p className="text-[0.6875rem] text-white/60">Content management</p>
+          <p className="font-display text-sm font-bold text-ink">Tavqen CMS</p>
+          <p className="text-[0.6875rem] tracking-[0.12em] text-ocean uppercase">Content studio</p>
         </div>
       </div>
-      <div className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+      <div className="flex-1 space-y-7 overflow-y-auto px-4 py-6">
         {visible.map((g) => (
           <div key={g.group}>
-            <p className="px-3 pb-2 text-[0.6875rem] font-semibold tracking-[0.12em] text-white/55 uppercase">{g.group}</p>
-            <ul className="space-y-0.5">
+            <p className="px-3 pb-2.5 text-[0.6875rem] font-semibold tracking-[0.12em] text-ink-3 uppercase">{g.group}</p>
+            <ul className="space-y-1">
               {g.items.map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
                     end={item.to === '/admin'}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-lg px-3 py-2 text-[0.8125rem] font-medium transition-colors ${isActive ? 'bg-white/10 text-white' : 'text-white/60 hover:bg-white/5 hover:text-white'}`
+                      `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.8125rem] font-medium transition-colors ${isActive ? 'bg-accent-soft font-semibold text-accent before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-highlight' : 'text-ink-2 hover:bg-raised hover:text-ink'}`
                     }
                   >
                     <Icon name={item.icon} size={16} />
@@ -95,8 +95,8 @@ export function AdminLayout() {
           </div>
         ))}
       </div>
-      <div className="border-t border-white/10 p-3">
-        <a href="/" target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg px-3 py-2 text-[0.8125rem] text-white/60 hover:bg-white/5 hover:text-white">
+      <div className="border-t border-line p-4">
+        <a href="/" target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.8125rem] text-ink-2 hover:bg-raised hover:text-accent">
           <Icon name="external" size={16} /> View website
         </a>
       </div>
@@ -104,17 +104,17 @@ export function AdminLayout() {
   )
 
   return (
-    <div className="min-h-screen bg-[#F6F5F9] font-sans text-ink">
+    <div className="min-h-screen bg-mist font-sans text-ink">
       <a href="#admin-main" className="skip-link">
         Skip to content
       </a>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 bg-[#141317] lg:block">{sidebar}</aside>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[17rem] border-r border-line bg-paper lg:block">{sidebar}</aside>
       <AnimatePresence>
         {open && (
           <>
-            <motion.div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
+            <motion.div className="fixed inset-0 z-40 bg-scrim/30 backdrop-blur-[2px] lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
             <motion.aside
-              className="fixed inset-y-0 left-0 z-50 w-72 bg-[#141317] lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-72 border-r border-line bg-paper shadow-lift lg:hidden"
               initial={{ x: -300 }}
               animate={{ x: 0 }}
               exit={{ x: -300 }}
@@ -125,21 +125,21 @@ export function AdminLayout() {
           </>
         )}
       </AnimatePresence>
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-line bg-paper/90 px-4 backdrop-blur md:px-8">
-          <button className="rounded-lg p-2 hover:bg-mist lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
+      <div className="lg:pl-[17rem]">
+        <header className="sticky top-0 z-30 flex h-[4.5rem] items-center justify-between gap-6 border-b border-line bg-paper/95 px-5 backdrop-blur md:px-10">
+          <button className="rounded-lg p-2 hover:bg-raised lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
             <Icon name="menu" size={20} />
           </button>
           <div className="hidden text-sm text-ink-2 lg:block">
             Signed in as <span className="font-medium text-ink">{user?.email}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden rounded-full bg-lavender px-2.5 py-1 text-xs font-medium text-accent-hover sm:inline">{user ? roleLabel[user.role] : ''}</span>
-            <NavLink to="/admin/account" className="rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-mist hover:text-ink">
+          <div className="flex items-center gap-3">
+            <span className="hidden rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent sm:inline">{user ? roleLabel[user.role] : ''}</span>
+            <NavLink to="/admin/account" className="rounded-lg px-3.5 py-2 text-sm text-ink-2 hover:bg-raised hover:text-ink">
               Account
             </NavLink>
             <button
-              className="rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-mist hover:text-ink"
+              className="rounded-lg px-3.5 py-2 text-sm text-ink-2 hover:bg-raised hover:text-ink"
               onClick={async () => {
                 await logout()
                 toast.success('Signed out')
@@ -150,7 +150,7 @@ export function AdminLayout() {
             </button>
           </div>
         </header>
-        <main id="admin-main" className="mx-auto max-w-[1400px] px-4 py-8 md:px-8">
+        <main id="admin-main" className="mx-auto max-w-[1440px] px-5 py-10 md:px-10 md:py-12">
           <Outlet />
         </main>
       </div>

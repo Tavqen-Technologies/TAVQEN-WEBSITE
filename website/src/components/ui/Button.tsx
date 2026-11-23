@@ -8,20 +8,22 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'accent' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
 
 const base =
-  'group relative inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-[background-color,color,border-color,box-shadow,transform] duration-300 ease-[var(--ease-out-expo)] disabled:pointer-events-none disabled:opacity-50 select-none'
+  'group relative inline-flex items-center justify-center gap-2.5 whitespace-nowrap font-semibold transition-[background-color,color,border-color,box-shadow,transform] duration-300 ease-[var(--ease-out-expo)] disabled:pointer-events-none disabled:opacity-50 select-none'
 
+// Ocean Blue carries the primary action; cyan appears only as hover/focus detail.
 const variants: Record<Variant, string> = {
-  primary: 'bg-ink text-white hover:bg-[#2a2a2a] shadow-[0_1px_0_rgb(255_255_255/0.08)_inset]',
-  accent: 'bg-accent text-white hover:bg-accent-hover',
-  secondary: 'bg-paper text-ink border border-line hover:border-ink/30',
-  ghost: 'text-ink hover:bg-mist',
-  danger: 'bg-danger text-white hover:bg-[#912018]',
+  primary:
+    'bg-accent text-on-accent hover:bg-accent-hover shadow-[0_8px_20px_-12px_color-mix(in_oklab,var(--color-ocean)_80%,transparent)] hover:shadow-[0_10px_24px_-12px_color-mix(in_oklab,var(--color-ocean)_80%,transparent),inset_0_-2px_0_var(--color-cyan)]',
+  accent: 'bg-accent text-on-accent hover:bg-accent-hover',
+  secondary: 'border border-accent/10 bg-accent-soft text-accent hover:border-highlight/70 hover:bg-cyan-soft',
+  ghost: 'text-ink hover:bg-raised hover:text-accent',
+  danger: 'bg-danger text-white hover:opacity-90',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3.5 text-[0.8125rem] rounded-full',
-  md: 'h-11 px-5 text-sm rounded-full',
-  lg: 'h-13 px-7 text-[0.9375rem] rounded-full',
+  sm: 'h-10 px-4 text-[0.8125rem] rounded-[var(--radius-md)]',
+  md: 'h-11 px-[1.375rem] text-sm rounded-[var(--radius-md)]',
+  lg: 'h-[3.25rem] px-7 text-[0.9375rem] rounded-[var(--radius-md)]',
 }
 
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md', extra = '') {
@@ -103,7 +105,7 @@ export function LinkButton({ to, variant = 'primary', size = 'md', icon, magneti
 
 /** Inline text link with animated underline. */
 export function TextLink({ to, children, className = '' }: { to: string; children: ReactNode; className?: string }) {
-  const cls = `group inline-flex items-center gap-1.5 text-sm font-medium text-ink ${className}`
+  const cls = `group inline-flex items-center gap-2 text-sm font-semibold text-accent hover:text-accent-hover ${className}`
   const content = (
     <>
       <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-500 ease-[var(--ease-out-expo)] group-hover:bg-[length:100%_1px]">

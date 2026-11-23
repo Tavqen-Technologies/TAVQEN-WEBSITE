@@ -3,7 +3,7 @@ import { Suspense, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
 import { useReducedMotion } from '../../lib/hooks'
-import { Spinner } from '../ui/States'
+import { BrandLoader } from '../ui/States'
 import { Footer } from './Footer'
 import { Navbar } from './Navbar'
 
@@ -26,7 +26,7 @@ function PageFallback() {
   return (
     // Full viewport height so the footer never jumps into view while a route chunk loads (CLS).
     <div className="flex min-h-[100svh] items-center justify-center">
-      <Spinner label="Loading page" />
+      <BrandLoader label="Loading page" />
     </div>
   )
 }
@@ -46,9 +46,9 @@ export function PublicLayout() {
         key={pathname}
         tabIndex={-1}
         className="min-h-[100svh] outline-none"
-        initial={reduced ? false : { opacity: 0, y: 12 }}
+        initial={reduced ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       >
         <Suspense fallback={<PageFallback />}>
           <Outlet />

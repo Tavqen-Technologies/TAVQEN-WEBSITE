@@ -11,7 +11,7 @@ export function Gallery({ items, title }: { items: GalleryItem[]; title: string 
   const current = open !== null ? items[open] : null
   return (
     <>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item, i) => (
           <li key={item.media.id} className={i === 0 && items.length > 2 ? 'sm:col-span-2 lg:row-span-2' : ''}>
             <button
@@ -32,10 +32,10 @@ export function Gallery({ items, title }: { items: GalleryItem[]; title: string 
             <MediaImage media={current.media} eager className="mx-auto max-h-[70vh] w-auto rounded-[var(--radius-md)]" />
             {items.length > 1 && (
               <div className="mt-4 flex justify-between">
-                <button className="rounded-full border border-line px-4 py-2 text-sm hover:border-ink/30" onClick={() => setOpen(((open ?? 0) - 1 + items.length) % items.length)}>
+                <button className="rounded-[var(--radius-md)] border border-line px-4 py-2 text-sm font-medium text-ink-2 hover:border-line-strong hover:bg-raised hover:text-ink" onClick={() => setOpen(((open ?? 0) - 1 + items.length) % items.length)}>
                   Previous
                 </button>
-                <button className="rounded-full border border-line px-4 py-2 text-sm hover:border-ink/30" onClick={() => setOpen(((open ?? 0) + 1) % items.length)}>
+                <button className="rounded-[var(--radius-md)] border border-line px-4 py-2 text-sm font-medium text-ink-2 hover:border-line-strong hover:bg-raised hover:text-ink" onClick={() => setOpen(((open ?? 0) + 1) % items.length)}>
                   Next
                 </button>
               </div>

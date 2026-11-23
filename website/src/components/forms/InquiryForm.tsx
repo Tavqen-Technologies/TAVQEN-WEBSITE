@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { ApiError, api } from '../../lib/api'
 import type { SubmissionResult } from '../../lib/types'
-import { Button } from '../ui/Button'
+import { Button, LinkButton } from '../ui/Button'
 import { SegmentedField, SelectField, TextAreaField, TextField } from '../ui/Field'
 import { Icon } from '../ui/Icon'
 
@@ -45,7 +45,17 @@ const schema = z
 
 type Values = z.infer<typeof schema>
 
-export function InquiryForm({ defaultType = 'project' }: { defaultType?: Values['inquiry_type'] }) {
+export function InquiryForm({
+  defaultType = 'project',
+  defaultProjectType = '',
+  defaultMessage = '',
+}: {
+  defaultType?: Values['inquiry_type']
+  /** Preselected project type (from a "Discuss this service" link). */
+  defaultProjectType?: string
+  /** Opening line for the message (e.g. "Regarding Tavqen PDF: "). */
+  defaultMessage?: string
+}) {
   const [result, setResult] = useState<SubmissionResult | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const {
@@ -58,7 +68,15 @@ export function InquiryForm({ defaultType = 'project' }: { defaultType?: Values[
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { inquiry_type: defaultType, preferred_contact: 'email', project_type: '', budget_range: '', timeline: '', website: '' },
+    defaultValues: {
+      inquiry_type: defaultType,
+      preferred_contact: 'email',
+      project_type: defaultProjectType,
+      description: defaultMessage,
+      budget_range: '',
+      timeline: '',
+      website: '',
+    },
   })
   const type = watch('inquiry_type')
 
@@ -90,28 +108,31 @@ export function InquiryForm({ defaultType = 'project' }: { defaultType?: Values[
   if (result) {
     return (
       <div role="status" className="flex flex-col items-start rounded-[var(--radius-xl)] border border-line bg-paper p-8 md:p-12" data-testid="inquiry-success">
-        <span className="flex size-12 items-center justify-center rounded-full bg-[#E7F4EC] text-success">
+        <span className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon name="check" size={22} strokeWidth={2} />
         </span>
         <h3 className="mt-6 text-display-sm">Thank you — your message is with us.</h3>
-        <p className="mt-3 max-w-md text-ink-2">
-          We read every message and will reply using your preferred contact method.
-          {result.reference && (
-            <>
-              {' '}
-              Your reference is <strong className="font-semibold text-ink">{result.reference}</strong>.
-            </>
-          )}
-        </p>
-        <Button variant="secondary" className="mt-8" onClick={() => setResult(null)}>
-          Send another message
-        </Button>
+        <p className="mt-3 max-w-md text-ink-2">We read every message and will reply using the contact method you chose.</p>
+        {result.reference && (
+          <p className="mt-5 rounded-[var(--radius-md)] bg-mist px-4 py-3 text-sm text-ink-2">
+            Your reference: <strong className="font-semibold text-ink">{result.reference}</strong>
+            <span className="block text-xs text-ink-3">Mention it if you follow up, so we can find your message quickly.</span>
+          </p>
+        )}
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={() => setResult(null)}>
+            Send another message
+          </Button>
+          <LinkButton to="/" variant="ghost">
+            Back to home
+          </LinkButton>
+        </div>
       </div>
     )
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6 rounded-[var(--radius-xl)] border border-line bg-paper p-6 sm:p-8 md:p-10" aria-label="Project inquiry form">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-7 rounded-[var(--radius-xl)] border border-line bg-paper p-6 shadow-[var(--shadow-xs)] sm:p-9" aria-label="Project inquiry form">
       <Controller
         control={control}
         name="inquiry_type"
@@ -129,14 +150,14 @@ export function InquiryForm({ defaultType = 'project' }: { defaultType?: Values[
           />
         )}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
         <TextField label="Name" required autoComplete="name" error={errors.name?.message} {...register('name')} />
         <TextField label="Email" type="email" required autoComplete="email" error={errors.email?.message} {...register('email')} />
         <TextField label="Company" optional autoComplete="organization" error={errors.company?.message} {...register('company')} />
         <TextField label="Phone" type="tel" optional autoComplete="tel" error={errors.phone?.message} {...register('phone')} />
       </div>
       {type === 'project' && (
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid gap-x-6 gap-y-6 sm:grid-cols-3">
           <SelectField label="Project type" required placeholder="Select…" options={PROJECT_TYPES} error={errors.project_type?.message} wrapperClassName="sm:col-span-1" {...register('project_type')} />
           <SelectField label="Budget range" optional placeholder="Select…" options={BUDGETS} {...register('budget_range')} />
           <SelectField label="Desired timeline" optional placeholder="Select…" options={TIMELINES} {...register('timeline')} />
@@ -150,7 +171,7 @@ export function InquiryForm({ defaultType = 'project' }: { defaultType?: Values[
         error={errors.description?.message}
         {...register('description')}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
         <TextField label="Reference URL" type="url" optional placeholder="https://" error={errors.reference_url?.message} {...register('reference_url')} />
         <SelectField
           label="Preferred contact method"
@@ -170,11 +191,11 @@ export function InquiryForm({ defaultType = 'project' }: { defaultType?: Values[
         </label>
       </div>
       {formError && (
-        <p role="alert" className="rounded-[var(--radius-md)] bg-[#FDECEA] px-4 py-3 text-sm text-danger">
+        <p role="alert" className="rounded-[var(--radius-md)] bg-danger-soft px-4 py-3 text-sm text-danger">
           {formError}
         </p>
       )}
-      <div className="flex flex-col-reverse gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col-reverse gap-5 border-t border-line pt-7 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
         <p className="text-xs text-ink-3">We only use your details to respond to this message.</p>
         <Button type="submit" size="lg" icon="arrowRight" loading={isSubmitting}>
           {isSubmitting ? 'Sending…' : 'Send message'}

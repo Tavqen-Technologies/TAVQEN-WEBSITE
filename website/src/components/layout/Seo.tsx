@@ -29,7 +29,8 @@ export function Seo({
   const desc = description || site?.default_seo_description || site?.description || ''
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const canonical = `${origin}${pathname === '/' ? '/' : pathname.replace(/\/$/, '')}`
-  const img = image || site?.default_og_image?.url
+  // Falls back to the branded social card shipped in public/brand/.
+  const img = image || site?.default_og_image?.url || '/brand/tavqen-og.png'
   const imgAbs = img ? (img.startsWith('http') ? img : `${origin}${img}`) : undefined
 
   return (

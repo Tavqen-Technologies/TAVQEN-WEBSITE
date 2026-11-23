@@ -8,7 +8,7 @@ import {
 } from 'react'
 
 const control =
-  'w-full rounded-[var(--radius-md)] border bg-paper px-4 text-[0.9375rem] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] duration-200 hover:border-line-strong focus:outline-none focus:border-accent focus:shadow-[0_0_0_4px_rgb(115_84_216/0.12)] disabled:bg-mist disabled:text-ink-3 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:shadow-[0_0_0_4px_rgb(180_35_24/0.1)]'
+  'w-full rounded-[var(--radius-md)] border bg-paper px-4 text-[0.9375rem] text-ink placeholder:text-muted transition-[border-color,box-shadow] duration-200 hover:border-line-strong focus:outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-cyan)_28%,transparent)] disabled:bg-mist disabled:text-ink-3 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-danger)_22%,transparent)]'
 
 interface WrapperProps {
   label: string
@@ -27,7 +27,7 @@ export function FieldWrapper({ label, error, hint, optional, required, className
   const describedBy = [hintId, errId].filter(Boolean).join(' ') || undefined
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-2 flex items-baseline justify-between gap-2 text-sm font-medium text-ink">
+      <label htmlFor={id} className="mb-2.5 flex items-baseline justify-between gap-3 text-sm font-medium text-ink">
         <span>
           {label}
           {required && (
@@ -40,12 +40,12 @@ export function FieldWrapper({ label, error, hint, optional, required, className
       </label>
       {children({ id, describedBy, invalid: !!error })}
       {hint && !error && (
-        <p id={hintId} className="mt-1.5 text-xs text-ink-2">
+        <p id={hintId} className="mt-2 text-xs leading-relaxed text-ink-2">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errId} role="alert" className="mt-1.5 text-xs font-medium text-danger">
+        <p id={errId} role="alert" className="mt-2 text-xs font-medium text-danger">
           {error}
         </p>
       )}
@@ -164,7 +164,7 @@ export const CheckboxField = forwardRef<HTMLInputElement, CheckboxProps>(functio
   const id = useId()
   return (
     <div className={className}>
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3.5">
         <input
           ref={ref}
           id={id}
@@ -205,15 +205,15 @@ export function SegmentedField({
 }) {
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-ink">{label}</legend>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <legend className="mb-2.5 text-sm font-medium text-ink">{label}</legend>
+      <div className="grid gap-3 sm:grid-cols-3">
         {options.map((o) => {
           const checked = o.value === value
           return (
             <label
               key={o.value}
-              className={`relative flex cursor-pointer flex-col rounded-[var(--radius-md)] border p-4 transition-all duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
-                checked ? 'border-accent bg-lavender/50 shadow-[0_0_0_1px_var(--color-accent)]' : 'border-line bg-paper hover:border-line-strong'
+              className={`relative flex cursor-pointer flex-col rounded-[var(--radius-md)] border px-4 py-3.5 transition-all duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                checked ? 'border-accent bg-accent-soft shadow-[0_0_0_1px_var(--color-accent)]' : 'border-line bg-paper hover:border-line-strong'
               }`}
             >
               <input

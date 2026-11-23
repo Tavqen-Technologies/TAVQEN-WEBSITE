@@ -29,10 +29,10 @@ interface Dashboard {
 
 function Stat({ label, value, sub, to }: { label: string; value: number; sub?: string; to: string }) {
   return (
-    <Link to={to} className="group rounded-xl border border-line bg-paper p-5 transition-shadow hover:shadow-[var(--shadow-soft)]">
+    <Link to={to} className="group rounded-xl border border-line bg-paper p-6 transition-shadow hover:shadow-[var(--shadow-soft)]">
       <p className="text-xs font-medium tracking-wide text-ink-2 uppercase">{label}</p>
-      <p className="mt-3 font-display text-3xl font-semibold tabular-nums">{value}</p>
-      {sub && <p className="mt-1 text-xs text-ink-3">{sub}</p>}
+      <p className="mt-4 font-display text-3xl font-semibold tabular-nums">{value}</p>
+      {sub && <p className="mt-1.5 text-xs text-ink-3">{sub}</p>}
     </Link>
   )
 }
@@ -65,7 +65,7 @@ export function DashboardPage() {
           </>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Published products" value={c.products?.published ?? 0} sub={pub('products')} to="/admin/products" />
         <Stat label="Published projects" value={c.projects?.published ?? 0} sub={pub('projects')} to="/admin/projects" />
         <Stat label="Services" value={c.services?.total ?? 0} sub={pub('services')} to="/admin/services" />
@@ -80,9 +80,9 @@ export function DashboardPage() {
         <Stat label="Job openings" value={c.careers?.published ?? 0} sub={pub('careers')} to="/admin/careers" />
         <Stat label="Media files" value={c.media?.total ?? 0} to="/admin/media" />
       </div>
-      <div className="mt-8 grid gap-6 xl:grid-cols-2">
+      <div className="mt-10 grid gap-7 xl:grid-cols-2">
         <Card>
-          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-5">
             <h2 className="text-sm font-semibold">Recent content activity</h2>
             {user?.permissions.submissions && (
               <Link to="/admin/audit-log" className="text-xs text-accent hover:underline">
@@ -91,11 +91,11 @@ export function DashboardPage() {
             )}
           </div>
           {d.data.recent_activity.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-ink-2">No activity yet.</p>
+            <p className="px-6 py-12 text-center text-sm text-ink-2">No activity yet.</p>
           ) : (
             <ul className="divide-y divide-line">
               {d.data.recent_activity.map((a) => (
-                <li key={a.id} className="flex items-start justify-between gap-4 px-5 py-3 text-sm">
+                <li key={a.id} className="flex items-start justify-between gap-6 px-6 py-4 text-sm">
                   <div className="min-w-0">
                     <p className="truncate">
                       <span className="font-medium">{a.action_label}</span> {humanize(a.resource).toLowerCase()} <span className="text-ink-2">“{a.object_repr}”</span>
@@ -110,19 +110,19 @@ export function DashboardPage() {
         </Card>
         {d.data.recent_inquiries && (
           <Card>
-            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-5">
               <h2 className="text-sm font-semibold">Latest inquiries</h2>
               <Link to="/admin/inquiries" className="text-xs text-accent hover:underline">
                 View all
               </Link>
             </div>
             {d.data.recent_inquiries.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-ink-2">No inquiries yet.</p>
+              <p className="px-6 py-12 text-center text-sm text-ink-2">No inquiries yet.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {d.data.recent_inquiries.map((i) => (
                   <li key={i.id}>
-                    <Link to={`/admin/inquiries/${i.id}`} className="flex items-center justify-between gap-4 px-5 py-3 text-sm hover:bg-[#FBFAFD]">
+                    <Link to={`/admin/inquiries/${i.id}`} className="flex items-center justify-between gap-6 px-6 py-4 text-sm hover:bg-raised">
                       <span>
                         <span className="font-medium">{i.name}</span>
                         <span className="block text-xs text-ink-2">{i.type}</span>
@@ -210,11 +210,11 @@ export function SettingsPage() {
         description="Global brand, contact and SEO defaults."
         actions={canEdit ? <Button type="submit" size="sm" loading={save.isPending}>Save settings</Button> : undefined}
       />
-      {!canEdit && <p className="mb-5 rounded-lg border border-line bg-mist px-4 py-3 text-sm text-ink-2">Only administrators can change site settings.</p>}
-      <div className="space-y-6">
+      {!canEdit && <p className="mb-6 rounded-lg border border-line bg-mist px-5 py-3.5 text-sm text-ink-2">Only administrators can change site settings.</p>}
+      <div className="space-y-7">
         {groupFields(SETTINGS_FIELDS).map((g) => (
-          <Card key={g.name} className="p-6">
-            <h2 className="mb-5 text-sm font-semibold tracking-wide text-ink-2 uppercase">{g.name}</h2>
+          <Card key={g.name} className="p-6 md:p-8">
+            <h2 className="mb-6 text-sm font-semibold tracking-wide text-ink-2 uppercase">{g.name}</h2>
             <FieldGrid fields={g.fields} values={values} errors={errors} disabled={!canEdit} onChange={(n, v) => setValues((x) => ({ ...x, [n]: v }))} />
           </Card>
         ))}
@@ -276,7 +276,7 @@ function UserForm({ user, onClose }: { user: AdminUser | null; onClose: () => vo
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <FieldShell label="Email" required htmlFor="u-email" error={errors.email}>
             <input id="u-email" type="email" className={inputCls} value={v.email} onChange={(e) => set('email', e.target.value)} />
@@ -337,13 +337,13 @@ export function UsersPage() {
       <div className="overflow-hidden rounded-xl border border-line bg-paper">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-[#FBFAFD] text-xs font-semibold tracking-wide text-ink-2 uppercase">
+            <thead className="bg-raised text-xs font-semibold tracking-wide text-ink-2 uppercase">
               <tr>
-                <th scope="col" className="px-4 py-3">User</th>
-                <th scope="col" className="px-4 py-3">Role</th>
-                <th scope="col" className="px-4 py-3">Status</th>
-                <th scope="col" className="px-4 py-3">Last login</th>
-                <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                <th scope="col" className="px-5 py-3.5">User</th>
+                <th scope="col" className="px-5 py-3.5">Role</th>
+                <th scope="col" className="px-5 py-3.5">Status</th>
+                <th scope="col" className="px-5 py-3.5">Last login</th>
+                <th scope="col" className="px-5 py-3.5"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -352,19 +352,19 @@ export function UsersPage() {
               ) : (
                 list.data?.results.map((u) => (
                   <tr key={u.id} className="border-t border-line">
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <p className="font-medium">{[u.first_name, u.last_name].filter(Boolean).join(' ') || u.email}</p>
                       <p className="text-xs text-ink-2">{u.email}</p>
                     </td>
-                    <td className="px-4 py-3">{roleLabel[u.role]}</td>
-                    <td className="px-4 py-3">{u.is_active ? <span className="text-success">Active</span> : <span className="text-ink-3">Inactive</span>}</td>
-                    <td className="px-4 py-3 text-ink-2">{formatDate(u.last_login, true)}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button className="rounded-md px-2 py-1 text-xs font-medium text-ink-2 hover:bg-mist" onClick={() => setEditing(u)}>
+                    <td className="px-5 py-3.5">{roleLabel[u.role]}</td>
+                    <td className="px-5 py-3.5">{u.is_active ? <span className="text-success">Active</span> : <span className="text-ink-3">Inactive</span>}</td>
+                    <td className="px-5 py-3.5 text-ink-2">{formatDate(u.last_login, true)}</td>
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <button className="rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-mist" onClick={() => setEditing(u)}>
                         Edit
                       </button>
                       {u.id !== me?.id && (
-                        <button className="rounded-md px-2 py-1 text-xs font-medium text-danger hover:bg-[#FDECEA]" onClick={() => setDeleting(u)}>
+                        <button className="rounded-md px-2.5 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft" onClick={() => setDeleting(u)}>
                           Delete
                         </button>
                       )}
@@ -398,7 +398,7 @@ export function AuditLogPage() {
   return (
     <>
       <PageHeader title="Audit log" description="Every content change, publication and sign-in, newest first." />
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <input type="search" aria-label="Search audit log" placeholder="Search user or item…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className={`${inputCls} sm:w-72`} />
         <select aria-label="Filter by action" value={action} onChange={(e) => { setAction(e.target.value); setPage(1) }} className={`${inputCls} sm:w-48`}>
           <option value="">All actions</option>
@@ -412,13 +412,13 @@ export function AuditLogPage() {
       <div className="overflow-hidden rounded-xl border border-line bg-paper">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-[#FBFAFD] text-xs font-semibold tracking-wide text-ink-2 uppercase">
+            <thead className="bg-raised text-xs font-semibold tracking-wide text-ink-2 uppercase">
               <tr>
-                <th scope="col" className="px-4 py-3">When</th>
-                <th scope="col" className="px-4 py-3">User</th>
-                <th scope="col" className="px-4 py-3">Action</th>
-                <th scope="col" className="px-4 py-3">Item</th>
-                <th scope="col" className="px-4 py-3">IP</th>
+                <th scope="col" className="px-5 py-3.5">When</th>
+                <th scope="col" className="px-5 py-3.5">User</th>
+                <th scope="col" className="px-5 py-3.5">Action</th>
+                <th scope="col" className="px-5 py-3.5">Item</th>
+                <th scope="col" className="px-5 py-3.5">IP</th>
               </tr>
             </thead>
             <tbody>
@@ -444,7 +444,7 @@ export function AuditLogPage() {
           </table>
         </div>
         {(list.data?.count ?? 0) > 50 && (
-          <div className="border-t border-line p-3">
+          <div className="border-t border-line p-4">
             <Pagination page={page} count={list.data!.count} pageSize={50} onChange={setPage} />
           </div>
         )}
@@ -478,7 +478,7 @@ export function AccountPage() {
   return (
     <>
       <PageHeader title="Your account" description={user ? `${user.email} · ${roleLabel[user.role]}` : undefined} />
-      <Card className="max-w-lg p-6">
+      <Card className="max-w-lg p-7 md:p-8">
         <h2 className="text-sm font-semibold tracking-wide text-ink-2 uppercase">Change password</h2>
         <form
           className="mt-5 space-y-4"

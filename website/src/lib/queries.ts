@@ -163,6 +163,14 @@ export const useFaqs = () =>
     staleTime: FIVE_MIN,
   })
 
+/** Published legal pages only (the public endpoint never returns drafts). */
+export const useLegalPages = () =>
+  useQuery({
+    queryKey: ['legal-pages'],
+    queryFn: ({ signal }) => api.get<LegalPage[]>('/legal/', undefined, signal),
+    staleTime: FIVE_MIN,
+  })
+
 export const useLegal = (slug: string) =>
   useQuery({
     queryKey: ['legal', slug],

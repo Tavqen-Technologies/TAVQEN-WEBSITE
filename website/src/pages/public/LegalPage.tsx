@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom'
 
 import { Seo } from '../../components/layout/Seo'
+import { Breadcrumbs } from '../../components/ui/Navigation'
 import { ErrorState, Skeleton } from '../../components/ui/States'
 import { useLegal } from '../../lib/queries'
 import NotFoundPage from './NotFoundPage'
@@ -37,7 +38,7 @@ export default function LegalPageView() {
       </div>
     )
   return (
-    <article className="container-page max-w-3xl pt-36 pb-24">
+    <article className="container-page max-w-3xl hero-pad pb-16">
       {isLoading || !data ? (
         <div className="space-y-4" role="status" aria-label="Loading">
           <Skeleton className="h-12 w-2/3" />
@@ -46,12 +47,13 @@ export default function LegalPageView() {
       ) : (
         <>
           <Seo title={data.seo_title || data.title} description={data.seo_description} />
-          <h1 className="text-display-lg">{data.title}</h1>
-          <p className="mt-4 text-sm text-ink-3">
+          <Breadcrumbs items={[{ label: data.title }]} />
+          <h1 className="mt-6 text-display-lg">{data.title}</h1>
+          <p className="mt-3 text-sm text-ink-3">
             {data.effective_date ? `Effective ${new Date(data.effective_date).toLocaleDateString(undefined, { dateStyle: 'long' })} · ` : ''}
             Last updated {new Date(data.updated_at).toLocaleDateString(undefined, { dateStyle: 'long' })}
           </p>
-          <div className="mt-12">
+          <div className="surface mt-8 p-6 sm:p-9">
             <LegalBody text={data.body.replace(/^# .*\n+/, '')} />
           </div>
         </>

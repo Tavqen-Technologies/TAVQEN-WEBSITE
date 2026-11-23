@@ -96,7 +96,7 @@ function AssetEditor({ asset, onClose }: { asset: Asset; onClose: () => void }) 
       }
     >
       <input ref={replaceInput} type="file" accept={ACCEPT} className="hidden" onChange={(e) => e.target.files?.[0] && replace.mutate(e.target.files[0])} />
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-7 md:grid-cols-2">
         <div>
           <img src={asset.url} alt={asset.alt_text} className="w-full rounded-lg border border-line bg-mist object-contain" />
           <dl className="mt-3 grid grid-cols-2 gap-1 text-xs text-ink-2">
@@ -112,7 +112,7 @@ function AssetEditor({ asset, onClose }: { asset: Asset; onClose: () => void }) 
             <dd>{formatDate(asset.created_at)}</dd>
           </dl>
         </div>
-        <div className="space-y-4">
+        <div className="space-y-5">
           <FieldShell label="Title" htmlFor="m-title">
             <input id="m-title" className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} />
           </FieldShell>
@@ -171,7 +171,7 @@ export function MediaLibrary({ picker = false, onPick }: { picker?: boolean; onP
 
   return (
     <div>
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <input type="search" aria-label="Search media" placeholder="Search by title, alt text or filename…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className={`${inputCls} sm:w-80`} />
         <Button size="sm" icon="plus" onClick={() => fileInput.current?.click()} loading={uploading > 0}>
           {uploading > 0 ? `Uploading ${uploading}…` : 'Upload images'}

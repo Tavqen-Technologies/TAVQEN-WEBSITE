@@ -4,8 +4,10 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import { PublicLayout } from './components/layout/PublicLayout'
 import { ToastProvider } from './components/ui/Toast'
-import { Spinner } from './components/ui/States'
+import { BrandLoader } from './components/ui/States'
 import HomePage from './pages/public/HomePage'
+
+// The public site and the CMS share one pure light theme (see index.css).
 
 // Route-level code splitting: every page except Home is its own chunk.
 const WhatWeBuildPage = lazy(() => import('./pages/public/WhatWeBuildPage'))
@@ -37,8 +39,8 @@ export function AppRoutes() {
         element={
           <Suspense
             fallback={
-              <div className="flex min-h-screen items-center justify-center">
-                <Spinner label="Loading dashboard" />
+              <div className="flex min-h-screen items-center justify-center bg-mist">
+                <BrandLoader label="Loading dashboard" />
               </div>
             }
           >

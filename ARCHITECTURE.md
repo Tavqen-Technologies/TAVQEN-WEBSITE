@@ -35,7 +35,11 @@ src/
 ```
 
 ### Design system
-Tokens live in `src/index.css` (`@theme`): canvas `#FAFAF8`, mist `#F3F1F7`, ink `#171717`, accent `#7354D8`, lavender `#EAE4FC`, line `#E8E6EC`. The muted text token was darkened from the brief's `#99949F` to `#6E6976` so it passes WCAG AA. Display type uses fluid `clamp()` sizes (`text-display-xl` … `text-display-sm`, `text-lead`).
+**Pure light theme** for the public site and the CMS alike — no dark sections, footers or sidebars. Brand: Ocean Blue `#1261A0`, Electric Cyan `#00CFE8`, Ice Blue `#EAF4F8`; surfaces white `#FFFFFF`, `#F4F8FA` (alternate bands, footer, CMS background), `#EAF4F8` / `#E8FAFC` (highlighted surfaces); text `#17212B` / `#52616D` / `#66757F` (`#84929D` for placeholders only). All tokens live in `src/index.css` (`@theme`). Components only use **semantic** tokens (`canvas`, `mist`, `paper`, `raised`, `ink`/`ink-2`/`ink-3`, `muted`, `accent` (ocean: buttons, links, active nav), `accent-soft`, `highlight`/`focus` (cyan: indicators, decorative lines, focus ring), `cyan-soft`, `line`, `scrim`, status + `*-soft`). Cyan is never used for text (1.8:1 on white). All text pairs meet WCAG AA (ratios noted in `index.css`). Type: Manrope (display) / Inter (body) with fluid `clamp()` sizes; spacing rhythm via `.section`, `.section-sm`, `.hero-pad`.
+
+**Logo.** The TQ mark's geometry lives in `src/lib/brand.ts` (traced from `brand/reference/`). It drives the React `LogoMark`/`Wordmark`, the 3D Home scene (extruded with three's `SVGLoader`), the static fallbacks, and every file in `public/brand/` + `favicon.svg` + `apple-touch-icon.png`, regenerated with `node scripts/generate-brand-assets.mjs`.
+
+**Layout patterns for less scrolling.** `PageHero` (compact split hero), `Tabs`/`AccordionItem` (`components/ui/Disclosure.tsx`, WAI-ARIA) — used for the What We Build service explorer (vertical tabs ≥1024 px, accordion below; `#slug` deep links select a service) and FAQs.
 
 ### Motion
 - **GSAP**: hero headline word reveals (`SplitHeading`), scroll-scrubbed process timeline on Home (ScrollTrigger).
@@ -53,10 +57,10 @@ All motion respects `prefers-reduced-motion` (animations disabled, scenes render
 | Visibility | IntersectionObserver + Page Visibility → `frameloop="never"` when offscreen/hidden |
 | Device tiers | mobile / ≤4 cores / ≤4 GB → no shadow maps, DPR ≤1.25, no MSAA, single-frame contact shadows |
 | Fallback | static SVG composition per scene: while loading, without WebGL, with `?webgl=0`, or on error (error boundary) |
-| Lighting | local `Environment` built from Lightformers (no HDR download) + key/fill lights + contact shadows |
+| Lighting | local `Environment` built from Lightformers (no HDR download; its mid-tone background only feeds reflections so colours don't wash out on white) + hemisphere + key light + subtle cyan accent light + soft blue-tinted contact shadows; shared materials in `common.tsx`: white porcelain, soft grey, silver, ocean, deep ocean, cyan |
 | Interaction | pointer parallax, hover reactions, scroll progress ref fed into frame loops |
 
-The seven compositions: **Home** — twisting porcelain monolith of nine slabs with orbiting accent sphere; **What We Build** — capability lattice of eight modules with travelling signal pulses; **Products** — abstract laptop/tablet/phone floating over a plinth; **Projects** — architectural colonnade of portal frames the camera dollies through on scroll; **About** — six distinct forms orbiting and gathering into a balanced cluster; **Careers** — ascending spiral of steps with a climbing sphere; **Contact** — two forms joined by an arc carrying a pulse, with ripples.
+The seven compositions: **Home** — the TQ mark extruded from the logo geometry (cyan T and arc, silver ring, ice tail passing over the ring); **What We Build** — capability lattice of eight modules with travelling signal pulses; **Products** — abstract laptop/tablet/phone floating over a plinth; **Projects** — architectural colonnade of portal frames the camera dollies through on scroll; **About** — six distinct forms orbiting and gathering into a balanced cluster; **Careers** — ascending spiral of steps with a climbing sphere; **Contact** — two forms joined by an arc carrying a pulse, with ripples.
 
 ### Data flow
 TanStack Query fetches CMS content (`lib/queries.ts`). If the API is unreachable, pages render built-in hero copy (`lib/fallback.ts`, identical to the seed so there is no layout shift). Lists use URL search params for filters/search/pagination (shareable URLs). `?preview=1` lets signed-in CMS users view drafts on the real page.

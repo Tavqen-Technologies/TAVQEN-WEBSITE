@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 
+import { useMediaQuery } from '../../lib/hooks'
 import { useNavigation, useSiteSettings } from '../../lib/queries'
 import type { NavItem } from '../../lib/types'
 import { LinkButton } from '../ui/Button'
@@ -17,6 +18,16 @@ export const DEFAULT_NAV: NavItem[] = [
   { id: 6, label: 'Careers', url: '/careers', location: 'header', group: '', open_in_new_tab: false },
   { id: 7, label: 'Contact', url: '/contact', location: 'header', group: '', open_in_new_tab: false },
 ]
+
+/*
+ * Breakpoint for the desktop navigation row: logo + five links + CTA need
+ * roughly 50rem plus page padding. It was `lg` (1024px), which left no
+ * margin, so larger text (browser zoom, a bigger default font size, a longer
+ * CMS label) pushed the right-hand links off screen. A rem-based breakpoint
+ * scales with the user's text size; below it the menu drawer holds every link.
+ * Keep the Tailwind `min-[68rem]:` classes below in sync with this value.
+ */
+const DESKTOP_NAV_QUERY = '(min-width: 68rem)'
 
 function NavAnchor({ item, className, onClick, children }: { item: NavItem; className?: string | ((a: { isActive: boolean }) => string); onClick?: () => void; children: React.ReactNode | ((a: { isActive: boolean }) => React.ReactNode) }) {
   if (/^https?:/.test(item.url)) {
@@ -40,7 +51,11 @@ export function Navbar() {
   const items = (nav?.header?.length ? nav.header : DEFAULT_NAV).filter((i) => i.url !== '/')
   const [scrolled, setScrolled] = useState(false)
   const [hidden, setHidden] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [menuRequested, setOpen] = useState(false)
+  // Desktop layout only when the full row genuinely fits (see DESKTOP_NAV_QUERY).
+  const desktop = useMediaQuery(DESKTOP_NAV_QUERY, true)
+  // Widening the window past the breakpoint closes the drawer (and releases the scroll lock).
+  const open = menuRequested && !desktop
   const lastY = useRef(0)
   const location = useLocation()
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -49,7 +64,7 @@ export function Navbar() {
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY
-      setScrolled(y > 12)
+      setScrolled(y > 8)
       setHidden(y > 320 && y > lastY.current + 4)
       if (y < lastY.current - 4) setHidden(false)
       lastY.current = y
@@ -92,47 +107,63 @@ export function Navbar() {
 
   const contact = items.find((i) => i.url === '/contact')
   const links = items.filter((i) => i.url !== '/contact')
+  const ctaLabel = contact?.label === 'Contact' || !contact ? 'Contact us' : contact.label
 
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-transform duration-500 ease-[var(--ease-out-expo)] ${hidden && !open ? '-translate-y-full' : 'translate-y-0'}`}
     >
       <div
-        className={`transition-[background-color,border-color,backdrop-filter] duration-500 ${
-          scrolled || open ? 'border-b border-line/80 bg-canvas/85 backdrop-blur-xl backdrop-saturate-150' : 'border-b border-transparent'
+        className={`border-b bg-canvas/95 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-500 ${
+          scrolled || open ? 'border-line shadow-[0_6px_24px_-18px_rgb(18_97_160/0.35)]' : 'border-line/60'
         }`}
       >
-        <nav aria-label="Primary" className="container-page flex h-[72px] items-center justify-between gap-6">
+        <nav aria-label="Primary" className="container-page flex h-[4.5rem] items-center justify-between gap-4 xl:gap-6">
           <Logo name={site?.site_name?.split(' ')[0] ?? 'Tavqen'} />
-          <ul className="hidden items-center gap-1 lg:flex">
+
+          {/* Only this list may shrink; links never wrap or overflow the bar. */}
+          <ul className="hidden min-w-0 items-center gap-0.5 min-[68rem]:flex xl:gap-2">
             {links.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="shrink-0">
                 <NavAnchor
                   item={item}
                   className={({ isActive }) =>
-                    `relative rounded-full px-3.5 py-2 text-[0.875rem] font-medium transition-colors ${isActive ? 'text-ink' : 'text-ink-2 hover:text-ink'}`
+                    `group/nav relative flex h-[4.5rem] items-center px-3 text-[0.9rem] font-medium whitespace-nowrap transition-colors xl:px-3.5 ${
+                      isActive ? 'text-accent' : 'text-ink hover:text-accent'
+                    }`
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      {isActive && (
-                        <motion.span layoutId="nav-active" className="absolute inset-0 -z-10 rounded-full bg-mist" transition={{ type: 'spring', stiffness: 380, damping: 32 }} />
-                      )}
                       {item.label}
+                      {/* Cyan hover indicator; the active item keeps a solid ocean→cyan bar. */}
+                      <span
+                        className="absolute inset-x-3 bottom-[18px] xl:inset-x-3.5 h-[2px] origin-left scale-x-0 rounded-full bg-highlight transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover/nav:scale-x-100"
+                        aria-hidden="true"
+                      />
+                      {isActive && (
+                        <motion.span
+                          layoutId="nav-active"
+                          className="absolute inset-x-3 bottom-[18px] xl:inset-x-3.5 h-[2px] rounded-full bg-[linear-gradient(90deg,var(--color-ocean),var(--color-cyan))]"
+                          transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+                          aria-hidden="true"
+                        />
+                      )}
                     </>
                   )}
                 </NavAnchor>
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-2">
-            <LinkButton to={contact?.url ?? '/contact'} size="sm" icon="arrowUpRight" className="hidden sm:inline-flex">
-              {contact?.label === 'Contact' || !contact ? 'Start a project' : contact.label}
+
+          <div className="flex shrink-0 items-center gap-3">
+            <LinkButton to={contact?.url ?? '/contact'} size="md" icon="arrowUpRight" className="hidden sm:inline-flex">
+              {ctaLabel}
             </LinkButton>
             <button
               ref={menuButton}
               type="button"
-              className="inline-flex size-11 items-center justify-center rounded-full border border-line bg-paper text-ink lg:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] border border-line-strong bg-paper text-ink transition-colors hover:bg-raised min-[68rem]:hidden"
               aria-expanded={open}
               aria-controls="mobile-menu"
               aria-label={open ? 'Close menu' : 'Open menu'}
@@ -152,28 +183,36 @@ export function Navbar() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="fixed inset-x-0 top-[72px] bottom-0 overflow-y-auto bg-canvas lg:hidden"
+            transition={{ duration: 0.25 }}
+            className="fixed inset-x-0 top-[4.5rem] bottom-0 overflow-y-auto bg-canvas min-[68rem]:hidden"
           >
-            <div className="container-page flex min-h-full flex-col pt-6 pb-10">
+            <div className="container-page relative flex min-h-full flex-col pt-8 pb-10">
+              <p className="eyebrow mb-4">Menu</p>
               <ul className="flex flex-col">
                 {[...links, ...(contact ? [contact] : [])].map((item, i) => (
                   <motion.li
                     key={item.id}
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.04 * i + 0.05, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.03 * i + 0.04, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                     className="border-b border-line"
                   >
                     <NavAnchor
                       item={item}
                       onClick={() => setOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center justify-between py-4 font-display text-[1.75rem] font-semibold tracking-tight ${isActive ? 'text-accent' : 'text-ink'}`
+                        `flex items-center justify-between gap-4 py-4 font-display text-[1.375rem] font-semibold tracking-tight ${isActive ? 'text-accent' : 'text-ink'}`
                       }
                     >
-                      {item.label}
-                      <Icon name="arrowUpRight" size={20} className="text-ink-3" />
+                      {({ isActive }) => (
+                        <>
+                          <span className="flex items-center gap-3">
+                            <span className={`h-5 w-[3px] rounded-full ${isActive ? 'bg-highlight' : 'bg-line-strong'}`} aria-hidden="true" />
+                            {item.label}
+                          </span>
+                          <Icon name="arrowRight" size={18} className="text-ink-3" />
+                        </>
+                      )}
                     </NavAnchor>
                   </motion.li>
                 ))}
@@ -183,7 +222,7 @@ export function Navbar() {
                   Start a project
                 </LinkButton>
                 {site?.contact_email && (
-                  <a href={`mailto:${site.contact_email}`} className="mt-5 block text-center text-sm text-ink-2">
+                  <a href={`mailto:${site.contact_email}`} className="mt-5 block text-center text-sm text-ink-2 hover:text-accent">
                     {site.contact_email}
                   </a>
                 )}

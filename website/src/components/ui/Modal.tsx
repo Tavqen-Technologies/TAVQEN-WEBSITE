@@ -76,7 +76,7 @@ export function Modal({
       {open && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-6">
           <motion.div
-            className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-scrim/35 backdrop-blur-[3px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -94,7 +94,7 @@ export function Modal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className={`relative flex max-h-[92vh] w-full ${widths[size]} flex-col rounded-t-[var(--radius-xl)] bg-paper shadow-[var(--shadow-lift)] sm:rounded-[var(--radius-xl)]`}
+            className={`relative flex max-h-[92vh] w-full ${widths[size]} flex-col rounded-t-[var(--radius-xl)] border border-line bg-paper shadow-[var(--shadow-lift)] sm:rounded-[var(--radius-xl)]`}
           >
             <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
               <div>
@@ -107,7 +107,7 @@ export function Modal({
                   </p>
                 )}
               </div>
-              <button onClick={onClose} className="rounded-full p-2 text-ink-2 hover:bg-mist hover:text-ink" aria-label="Close dialog">
+              <button onClick={onClose} className="rounded-[var(--radius-md)] p-2 text-ink-2 hover:bg-raised hover:text-ink" aria-label="Close dialog">
                 <Icon name="close" size={18} />
               </button>
             </div>

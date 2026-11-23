@@ -1,15 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useSearchParams } from 'react-router-dom'
 
-import { CtaBand, RichText, sec } from '../../components/content/blocks'
+import { CtaBand, PageHero, RichText, sec } from '../../components/content/blocks'
 import { ProductCard } from '../../components/content/cards'
 import { Seo } from '../../components/layout/Seo'
 import { Reveal } from '../../components/motion/Reveal'
-import { SplitHeading } from '../../components/motion/SplitHeading'
-import { SceneFrame } from '../../components/three/SceneFrame'
-import { Button } from '../../components/ui/Button'
+import { Button, LinkButton } from '../../components/ui/Button'
 import { FilterChips, Pagination, SearchInput } from '../../components/ui/Navigation'
 import { CardSkeletons, EmptyState, ErrorState } from '../../components/ui/States'
+import { contactHref } from '../../lib/contact'
 import { useDebounced } from '../../lib/hooks'
 import { useProductCategories, useProducts } from '../../lib/queries'
 import { usePageContent } from './usePageContent'
@@ -21,6 +20,13 @@ const LIFECYCLES = [
   { value: 'in_development', label: 'In Development' },
   { value: 'discontinued', label: 'Discontinued' },
 ]
+const DOT: Record<string, string> = { available: 'bg-success', coming_soon: 'bg-accent', in_development: 'bg-warning', discontinued: 'bg-ink-3' }
+const MEANING: Record<string, string> = {
+  available: 'Released and supported',
+  coming_soon: 'Launch announced',
+  in_development: 'Being built now',
+  discontinued: 'No longer offered',
+}
 
 export default function ProductsPage() {
   const { page, hero } = usePageContent('products')
@@ -51,71 +57,63 @@ export default function ProductsPage() {
     <>
       <Seo title={hero.seo_title || hero.title} description={hero.seo_description || hero.hero_subtitle} />
 
-      {/* Hero — scene on the left, statement on the right */}
-      <section className="relative overflow-hidden pt-28 md:pt-32" aria-labelledby="hero-heading">
-        <div className="container-page grid items-center gap-6 lg:grid-cols-12">
-          <div className="relative order-2 h-[380px] sm:h-[460px] lg:order-1 lg:col-span-7 lg:h-[620px]">
-            <div className="absolute inset-0 rounded-[32px] bg-gradient-to-b from-mist to-transparent" aria-hidden="true" />
-            <SceneFrame name="products" className="h-full w-full" />
-          </div>
-          <div className="relative z-10 order-1 lg:order-2 lg:col-span-5">
-            <Reveal>
-              <p className="eyebrow">{hero.hero_eyebrow}</p>
-            </Reveal>
-            <SplitHeading text={hero.hero_title} id="hero-heading" className="mt-6 text-display-lg" />
-            <Reveal delay={0.3}>
-              <p className="mt-6 text-lead text-ink-2">{hero.hero_subtitle}</p>
-            </Reveal>
-            <Reveal delay={0.4}>
-              <dl className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-lg)] border border-line bg-line text-sm">
-                {LIFECYCLES.slice(1).map((l) => (
-                  <div key={l.value} className="bg-paper px-4 py-3">
-                    <dt className="sr-only">Status</dt>
-                    <dd className="flex items-center gap-2 text-ink-2">
-                      <span
-                        className={`size-2 rounded-full ${l.value === 'available' ? 'bg-success' : l.value === 'coming_soon' ? 'bg-accent' : l.value === 'in_development' ? 'bg-warning' : 'bg-ink-3'}`}
-                      />
-                      {l.label}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
-          </div>
-        </div>
-      </section>
+      <PageHero
+        reverse
+        eyebrow={hero.hero_eyebrow}
+        title={hero.hero_title}
+        subtitle={hero.hero_subtitle}
+        scene="products"
+        titleClassName="text-display-lg"
+        actions={
+          <>
+            <LinkButton to="#directory" size="lg" icon="arrowRight">
+              Browse products
+            </LinkButton>
+            <LinkButton to={contactHref({ topic: 'general' })} size="lg" variant="secondary">
+              Ask about a product
+            </LinkButton>
+          </>
+        }
+      />
 
-      {/* Overview */}
       {overview && (
-        <section className="container-page py-20 md:py-28" aria-labelledby="overview-heading">
-          <div className="grid gap-8 border-t border-line pt-12 md:grid-cols-12">
-            <Reveal className="md:col-span-4">
-              <p className="eyebrow">{overview.eyebrow}</p>
-            </Reveal>
-            <Reveal delay={0.05} className="md:col-span-8">
-              <h2 id="overview-heading" className="text-display-md">
+        <section className="container-page" aria-labelledby="overview-heading">
+          <Reveal className="grid gap-5 border-y border-line py-10 md:grid-cols-12 md:gap-12 md:py-12">
+            <div className="md:col-span-4">
+              <p className="eyebrow mb-3">{overview.eyebrow}</p>
+              <h2 id="overview-heading" className="text-display-sm">
                 {overview.title}
               </h2>
-              <RichText text={overview.body} className="mt-6 max-w-2xl text-lead text-ink-2" />
-            </Reveal>
-          </div>
+            </div>
+            <RichText text={overview.body} className="text-[1rem] leading-relaxed text-ink-2 md:col-span-8" />
+          </Reveal>
         </section>
       )}
 
-      {/* Directory */}
-      <section id="directory" className="container-page scroll-mt-24 pb-10" aria-labelledby="directory-heading">
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <section id="directory" className="container-page section scroll-mt-24" aria-labelledby="directory-heading">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
           <div>
             <h2 id="directory-heading" className="text-display-sm">
-              Product directory
+              All products
             </h2>
-            <p className="mt-1 text-sm text-ink-2" aria-live="polite">
+            <p className="mt-2 text-sm text-ink-2" aria-live="polite">
               {products.isLoading ? 'Loading products…' : `${total} ${total === 1 ? 'product' : 'products'}${filtered ? ' match your filters' : ''}`}
             </p>
           </div>
-          <SearchInput value={search} onChange={(v) => update('q', v)} label="Search products" className="w-full md:w-80" />
+          <SearchInput value={search} onChange={(v) => update('q', v)} label="Search products" className="w-full lg:w-96" />
         </div>
-        <div className="mt-8 flex flex-col gap-4">
+        {/* What each status badge means, next to the products it describes */}
+        <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-2" aria-label="What the product statuses mean">
+          {LIFECYCLES.slice(1).map((l) => (
+            <div key={l.value} className="flex items-center gap-2">
+              <span className={`size-2 rounded-full ${DOT[l.value]}`} aria-hidden="true" />
+              <dt className="font-medium text-ink">{l.label}</dt>
+              <dd>— {MEANING[l.value].toLowerCase()}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-6 flex flex-col gap-4 border-b border-line pb-7">
+          <FilterChips label="Filter by status" value={lifecycle} onChange={(v) => update('status', v)} options={LIFECYCLES} />
           {cats.length > 0 && (
             <FilterChips
               label="Filter by category"
@@ -124,7 +122,6 @@ export default function ProductsPage() {
               options={[{ value: '', label: 'All categories' }, ...cats.map((c) => ({ value: c.slug, label: c.name, count: c.product_count }))]}
             />
           )}
-          <FilterChips label="Filter by status" value={lifecycle} onChange={(v) => update('status', v)} options={LIFECYCLES} />
         </div>
 
         <div className="mt-10">
@@ -147,7 +144,7 @@ export default function ProductsPage() {
             />
           ) : (
             <>
-              <motion.ul layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <motion.ul layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
                 <AnimatePresence mode="popLayout">
                   {products.data!.results.map((p) => (
                     <motion.li key={p.id} layout initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
@@ -164,7 +161,7 @@ export default function ProductsPage() {
         </div>
       </section>
 
-      <CtaBand section={sec(page, 'cta')} variant="lavender" />
+      <CtaBand section={sec(page, 'cta')} variant="quiet" />
     </>
   )
 }

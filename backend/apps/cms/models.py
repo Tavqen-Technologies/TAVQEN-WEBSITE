@@ -120,6 +120,12 @@ class PageSection(TimeStampedModel):
     image = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     display_order = models.PositiveIntegerField(default=0)
     is_visible = models.BooleanField(default=True)
+    # Real product records shown by a section (used by home/featured_products),
+    # in the order chosen in the CMS. Products still appear publicly only while
+    # they are published: selecting a product features it, it does not publish it.
+    products = models.ManyToManyField(
+        "products.Product", through="SectionProduct", blank=True, related_name="featured_in_sections"
+    )
 
     class Meta:
         ordering = ["page", "display_order", "id"]
@@ -127,6 +133,24 @@ class PageSection(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.page.key}/{self.key}"
+
+    def ordered_product_ids(self) -> list[int]:
+        return [link.product_id for link in self.product_links.all()]
+
+
+class SectionProduct(models.Model):
+    """Ordered link between a page section and a product record."""
+
+    section = models.ForeignKey(PageSection, on_delete=models.CASCADE, related_name="product_links")
+    product = models.ForeignKey("products.Product", on_delete=models.CASCADE, related_name="section_links")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [models.UniqueConstraint(fields=["section", "product"], name="unique_product_per_section")]
+
+    def __str__(self) -> str:
+        return f"{self.section} → {self.product_id} (#{self.position})"
 
 
 class FAQ(PublishableModel):

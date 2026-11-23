@@ -3,84 +3,140 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
-   Tavqen design tokens
+   Tavqen Technology design tokens — PURE LIGHT THEME
+
+   One light identity for the public site and the CMS. Components use the
+   semantic tokens (canvas, paper, ink, accent, line…), never raw hex values.
+
+   Brand:   Ocean Blue #1261A0 · Electric Cyan #00CFE8 · Ice Blue #EAF4F8
+   Usage:   ~75% white / #F4F8FA, ~20% ice + light-cyan surfaces, the rest
+            blue and cyan accents. No dark section backgrounds anywhere.
+
+   Contrast (WCAG 2.2) on white:
+     ink 15.9:1 · ink-2 6.3:1 · ink-3 4.8:1 · accent (ocean) 6.3:1
+   Electric Cyan is 1.8:1 on white, so it is never used for text — only for
+   indicators, lines, icon details, focus rings and 3D lighting.
    ------------------------------------------------------------------ */
 @theme {
-  --color-canvas: #fafaf8;
-  --color-mist: #f3f1f7;
-  --color-paper: #ffffff;
-  --color-ink: #171717;
-  --color-ink-2: #686868;
-  /* Muted text darkened slightly from #99949F to pass WCAG AA (4.5:1) on canvas and mist. */
-  --color-ink-3: #6e6976;
-  --color-accent: #7354d8;
-  --color-accent-hover: #6040c5;
-  --color-lavender: #eae4fc;
-  --color-line: #e8e6ec;
-  --color-line-strong: #d9d5e0;
-  --color-success: #1f7a4d;
+  /* Brand */
+  --color-ocean: #1261a0;
+  --color-ocean-hover: #0e5289;
+  --color-cyan: #00cfe8;
+  --color-ice: #eaf4f8;
+  --color-cyan-soft: #e8fafc;
+  --color-silver: #afc3d4;
+  --color-silver-deep: #93a8bb; /* logo silver tuned to hold on white */
+  --color-ocean-tint: #1261a0; /* legacy alias: ocean for text */
+  --color-ocean-light: #1261a0; /* ocean for text: subtitles, eyebrows */
+
+  /* Surfaces */
+  --color-canvas: #ffffff; /* page background */
+  --color-mist: #f4f8fa; /* alternate section band */
+  --color-abyss: #f4f8fa; /* footer / inset wells (light) */
+  --color-paper: #ffffff; /* cards, inputs */
+  --color-raised: #f4f8fa; /* hover / selected surfaces */
+
+  /* Text */
+  --color-ink: #17212b; /* primary text (charcoal) */
+  --color-ink-2: #52616d; /* secondary text */
+  --color-ink-3: #66757f; /* small muted text that must stay readable */
+  --color-muted: #84929d; /* placeholders, decorative meta */
+  --color-on-dark: #ffffff;
+
+  /* Interactive */
+  --color-accent: #1261a0; /* primary buttons, links, active nav */
+  --color-accent-hover: #0e5289;
+  --color-accent-soft: #eaf4f8; /* secondary button / selected surface */
+  --color-on-accent: #ffffff;
+  --color-highlight: #00cfe8; /* cyan indicators, decorative lines */
+  --color-focus: #00cfe8;
+  --color-scrim: #17212b; /* modal backdrop base (used at low opacity) */
+
+  /* Lines */
+  --color-line: #e5edf2;
+  --color-line-strong: #cbd8e1;
+
+  /* Status */
+  --color-success: #0f7349;
+  --color-success-soft: #e3f4ec;
   --color-danger: #b42318;
-  --color-warning: #9a6700;
+  --color-danger-soft: #fdeceb;
+  --color-warning: #875800;
+  --color-warning-soft: #fcf1d8;
 
   --font-display: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
 
-  --shadow-soft: 0 1px 2px rgb(23 23 23 / 0.04), 0 8px 24px -12px rgb(23 23 23 / 0.08);
-  --shadow-lift: 0 2px 4px rgb(23 23 23 / 0.04), 0 24px 48px -24px rgb(64 40 140 / 0.22);
+  --shadow-xs: 0 1px 2px rgb(23 33 43 / 0.04);
+  --shadow-soft: 0 1px 2px rgb(23 33 43 / 0.04), 0 8px 24px -14px rgb(18 97 160 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(23 33 43 / 0.04), 0 22px 44px -22px rgb(18 97 160 / 0.28);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
 
-  --text-display-xl: clamp(2.75rem, 1.6rem + 4.6vw, 5.75rem);
-  --text-display-xl--line-height: 1.02;
+  /* Fluid type scale — compact so heroes fit the first viewport. */
+  --text-display-xl: clamp(2.25rem, 1.5rem + 3vw, 4.125rem);
+  --text-display-xl--line-height: 1.05;
   --text-display-xl--letter-spacing: -0.035em;
-  --text-display-lg: clamp(2.25rem, 1.5rem + 3vw, 4.25rem);
-  --text-display-lg--line-height: 1.05;
+  --text-display-lg: clamp(1.875rem, 1.4rem + 2vw, 3.125rem);
+  --text-display-lg--line-height: 1.08;
   --text-display-lg--letter-spacing: -0.03em;
-  --text-display-md: clamp(1.875rem, 1.4rem + 1.9vw, 3rem);
-  --text-display-md--line-height: 1.1;
+  --text-display-md: clamp(1.5rem, 1.25rem + 1.2vw, 2.25rem);
+  --text-display-md--line-height: 1.14;
   --text-display-md--letter-spacing: -0.025em;
-  --text-display-sm: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem);
-  --text-display-sm--line-height: 1.2;
+  --text-display-sm: clamp(1.1875rem, 1.07rem + 0.5vw, 1.5rem);
+  --text-display-sm--line-height: 1.24;
   --text-display-sm--letter-spacing: -0.015em;
-  --text-lead: clamp(1.0625rem, 1rem + 0.35vw, 1.3125rem);
+  --text-lead: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
   --text-lead--line-height: 1.6;
+}
+
+/* Kept as a no-op hook: the whole app is light now. */
+.theme-light {
+  color-scheme: light;
 }
 
 /* ------------------------------------------------------------------
    Base
    ------------------------------------------------------------------ */
 @layer base {
+  :root {
+    color-scheme: light;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
     scroll-padding-top: 96px;
+    background: var(--color-canvas);
   }
   body {
     @apply bg-canvas font-sans text-ink antialiased;
     font-feature-settings: 'cv11', 'ss01';
     overflow-x: clip;
   }
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     @apply font-display text-ink;
-    font-weight: 650;
+    font-weight: 700;
     text-wrap: balance;
   }
   p {
     text-wrap: pretty;
   }
   ::selection {
-    background: var(--color-lavender);
+    background: color-mix(in oklab, var(--color-cyan) 28%, white);
     color: var(--color-ink);
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 3px;
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
     border-radius: 4px;
   }
   img {
@@ -96,54 +152,118 @@
    Components
    ------------------------------------------------------------------ */
 @layer components {
+  /*
+   * Spacing system — a 4px-based scale used everywhere:
+   *   4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64 · 80 · 96 · 128
+   * Inside components: 8–12 between related items, 16–24 between groups,
+   * 24–32 card padding. Between blocks: 40–64. Between sections: 64–104.
+   */
   .container-page {
     width: 100%;
     max-width: 1320px;
     margin-inline: auto;
-    padding-inline: clamp(1.25rem, 4vw, 3rem);
+    padding-inline: clamp(1.25rem, 4.5vw, 3rem);
+  }
+  /* Vertical rhythm. One scale for every section keeps pages consistent. */
+  .section {
+    padding-block: clamp(4rem, 2.9rem + 3.6vw, 6.5rem);
+  }
+  .section-sm {
+    padding-block: clamp(3rem, 2.3rem + 2.4vw, 4.5rem);
+  }
+  /* Clears the 72px navbar with room to breathe. */
+  .hero-pad {
+    padding-top: clamp(6.75rem, 5.75rem + 2.5vw, 8.25rem);
+  }
+  /* Comfortable reading measure for long-form copy. */
+  .measure {
+    max-width: 68ch;
   }
   .eyebrow {
-    @apply inline-flex items-center gap-2 font-sans text-[0.75rem] font-semibold tracking-[0.14em] text-ink-2 uppercase;
+    @apply inline-flex items-center gap-2.5 font-sans text-[0.75rem] font-semibold tracking-[0.16em] text-ocean-light uppercase;
   }
   .eyebrow::before {
     content: '';
-    width: 18px;
-    height: 1px;
-    background: var(--color-accent);
+    width: 16px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-highlight);
   }
   .hairline {
     height: 1px;
     background: var(--color-line);
   }
+  /* Card surface: subtle border, faint top highlight, no glass. */
+  .surface {
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xs);
+  }
+  .surface-hover {
+    transition:
+      border-color 0.4s var(--ease-out-expo),
+      box-shadow 0.4s var(--ease-out-expo),
+      transform 0.5s var(--ease-out-expo);
+  }
+  .surface-hover:hover {
+    border-color: color-mix(in oklab, var(--color-cyan) 45%, var(--color-line));
+    box-shadow: var(--shadow-lift);
+  }
+  /* Engineering grid for hero backdrops (very low contrast). */
   .grid-lines {
     background-image:
-      linear-gradient(to right, rgb(23 23 23 / 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(23 23 23 / 0.045) 1px, transparent 1px);
-    background-size: 64px 64px;
+      linear-gradient(to right, color-mix(in oklab, var(--color-ocean) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--color-ocean) 6%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  /* Soft ice / cyan light behind hero compositions (never dark). */
+  .hero-glow {
+    background:
+      radial-gradient(ellipse 45% 50% at 74% 44%, color-mix(in oklab, var(--color-cyan) 14%, transparent), transparent 70%),
+      radial-gradient(ellipse 70% 70% at 70% 40%, var(--color-ice), transparent 75%);
+  }
+  /* Light hero band: white fading into the alternate surface. */
+  .hero-band {
+    background: linear-gradient(180deg, var(--color-canvas) 0%, var(--color-mist) 100%);
   }
   .skip-link {
-    @apply fixed top-3 left-3 z-[100] -translate-y-24 rounded-md bg-ink px-4 py-2 text-sm text-white transition-transform;
+    @apply fixed top-3 left-3 z-[100] -translate-y-24 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-transform;
   }
   .skip-link:focus {
     @apply translate-y-0;
   }
+  .prose-tavqen {
+    max-width: 72ch;
+  }
   .prose-tavqen p + p {
-    margin-top: 1em;
+    margin-top: 1.1em;
   }
   .prose-tavqen h2 {
-    @apply mt-10 mb-3 text-display-sm;
+    @apply mt-12 mb-4 text-display-sm;
+  }
+  .prose-tavqen > :first-child {
+    margin-top: 0;
   }
   .prose-tavqen ul {
-    @apply my-4 list-disc space-y-1 pl-5;
+    @apply my-5 list-disc space-y-2 pl-5 marker:text-accent;
   }
   .scene-mask {
     mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 55%, transparent 100%);
   }
-}
-
-@keyframes ticker {
-  to {
-    transform: translateX(-50%);
+  /* Horizontal rail that scrolls inside itself on small screens. */
+  .rail {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .rail > * {
+    scroll-snap-align: start;
   }
 }
 
@@ -155,6 +275,18 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes markPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

@@ -1,100 +1,125 @@
-import { RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 
-import { Parallax, ResponsiveCamera, SoftShadow, Stage, useMaterials, type SceneProps } from '../common'
+import { FitCamera, Parallax, SoftShadow, Stage, ease, type SceneProps } from '../common'
+import { ASSETS, Asset } from '../models/assets'
+import { Desk, DeskKeyboard, Monitor, Mouse, Mug, OfficeChair, Phone, Platform } from '../models/devices'
+import { drawBrowserApp, drawCodeEditor } from '../textures'
 
 /**
- * CAREERS — "Ascent".
- * A spiral of steps rises from the ground, each a little taller than the
- * last. A small sphere climbs the spiral in a continuous loop, and the final
- * step glows in the brand accent — growth as a path you walk.
+ * CAREERS — "Shared workstation".
+ * A two-person developer desk on a white platform: one display open in a code
+ * editor, the other on the web app being built, keyboards, a phone, a mug and
+ * a potted succulent (Poly Haven, CC0). One chair is tucked in at its desk;
+ * the other has been pulled out and turned toward you — a seat waiting for
+ * the next person to join. On load the displays wake one after another and the
+ * empty chair rolls into place.
+ *
+ * Furniture is modelled at real proportions (1 unit ≈ 10 cm) and scaled into
+ * the platform's world units.
  */
-const STEPS = 12
+const K = 0.25
+const DESK_H = 7.3
 
-function stepPose(i: number) {
-  const a = i * 0.52
-  const r = 1.55
-  return { x: Math.cos(a) * r, z: Math.sin(a) * r, a, h: 0.25 + i * 0.17 }
+function useFabric(color: string, sheen: number) {
+  const mat = useMemo(
+    () => new THREE.MeshPhysicalMaterial({ color, roughness: 0.86, sheen, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ffffff') }),
+    [color, sheen],
+  )
+  useEffect(() => () => mat.dispose(), [mat])
+  return mat
 }
 
-function Spiral({ progress, reducedMotion }: Pick<SceneProps, 'progress' | 'reducedMotion'>) {
-  const m = useMaterials()
-  const steps = useRef<(THREE.Mesh | null)[]>([])
-  const climber = useRef<THREE.Mesh>(null)
+function Workstation({ progress, reducedMotion, quality }: Pick<SceneProps, 'progress' | 'reducedMotion' | 'quality'>) {
   const root = useRef<THREE.Group>(null)
+  const chair = useRef<THREE.Group>(null)
+  const powerA = useRef(reducedMotion ? 1 : 0)
+  const powerB = useRef(reducedMotion ? 1 : 0)
+  const start = useRef<number | null>(null)
+  const ice = useFabric('#d9e8f1', 0.9)
+  const ocean = useFabric('#1a68a6', 0.5)
 
   useFrame((state, delta) => {
-    const t = reducedMotion ? 4 : state.clock.elapsedTime
-    // Steps grow in sequence on load, then breathe gently.
-    steps.current.forEach((mesh, i) => {
-      if (!mesh) return
-      const grown = THREE.MathUtils.clamp((t * 1.6 - i * 0.18), 0, 1)
-      const { h } = stepPose(i)
-      const target = h * (reducedMotion ? 1 : grown) * (1 + Math.sin(t * 0.8 + i * 0.5) * 0.015)
-      mesh.scale.y = THREE.MathUtils.damp(mesh.scale.y, Math.max(0.001, target / h), 6, delta)
-      mesh.position.y = (h * mesh.scale.y) / 2 - 1.4
-    })
-    if (climber.current) {
-      const cycle = reducedMotion ? 0.92 : (t * 0.12) % 1
-      const f = cycle * (STEPS - 1)
-      const i = Math.floor(f)
-      const frac = f - i
-      const p0 = stepPose(i)
-      const p1 = stepPose(Math.min(STEPS - 1, i + 1))
-      const hop = Math.sin(frac * Math.PI) * 0.22
-      climber.current.position.set(
-        THREE.MathUtils.lerp(p0.x, p1.x, frac),
-        THREE.MathUtils.lerp(p0.h, p1.h, frac) - 1.4 + 0.15 + hop,
-        THREE.MathUtils.lerp(p0.z, p1.z, frac),
-      )
+    const t = state.clock.elapsedTime
+    if (start.current === null) start.current = t
+    const since = t - start.current
+    powerA.current = ease(powerA.current, since > 0.5 ? 1 : 0, 3, delta, reducedMotion)
+    powerB.current = ease(powerB.current, since > 1.1 ? 1 : 0, 3, delta, reducedMotion)
+    if (chair.current) {
+      chair.current.position.z = ease(chair.current.position.z, 4.9, 2.2, delta, reducedMotion)
+      chair.current.rotation.y = ease(chair.current.rotation.y, 0.55, 2.2, delta, reducedMotion)
     }
     if (root.current) {
-      root.current.rotation.y = THREE.MathUtils.damp(root.current.rotation.y, -t * 0.07 - progress.current * 0.8, 2, delta)
+      const sway = reducedMotion ? 0 : Math.sin(t * 0.14) * 0.09
+      root.current.rotation.y = ease(root.current.rotation.y, -0.32 + sway - progress.current * 0.4, 2, delta, reducedMotion)
     }
   })
 
   return (
     <group ref={root}>
-      {Array.from({ length: STEPS }).map((_, i) => {
-        const { x, z, a, h } = stepPose(i)
-        const last = i === STEPS - 1
-        return (
-          <RoundedBox
-            key={i}
-            ref={(el) => {
-              steps.current[i] = el
-            }}
-            args={[0.62, h, 0.62]}
-            radius={0.05}
-            smoothness={3}
-            position={[x, h / 2 - 1.4, z]}
-            rotation-y={-a}
-            castShadow
-            receiveShadow
-            material={last ? m.accent : i % 4 === 1 ? m.lavender : i === 5 ? m.ink : m.porcelain}
-          />
-        )
-      })}
-      <mesh ref={climber} castShadow material={m.accent}>
-        <sphereGeometry args={[0.14, 40, 40]} />
-      </mesh>
-      <mesh position={[0, -1.4, 0]} rotation-x={-Math.PI / 2} material={m.line}>
-        <ringGeometry args={[1.0, 1.015, 96]} />
-      </mesh>
+      <Platform radius={3.05} quality={quality} />
+      <group scale={K} position-z={0.1}>
+        <group position-z={-1.2}>
+          <Desk quality={quality} />
+          {/* Left station: code editor */}
+          <group position={[-3.45, DESK_H, -1.4]} rotation-y={0.1}>
+            <Monitor draw={drawCodeEditor} artKey="editor" quality={quality} powerRef={powerA} />
+          </group>
+          <group position={[-3.45, DESK_H, 1.25]}>
+            <DeskKeyboard quality={quality} />
+          </group>
+          <group position={[-1.3, DESK_H, 1.35]} rotation-y={-0.12}>
+            <Mouse />
+          </group>
+          {/* Right station: the web app being built */}
+          <group position={[3.45, DESK_H, -1.4]} rotation-y={-0.1}>
+            <Monitor draw={drawBrowserApp} artKey="browser" quality={quality} powerRef={powerB} />
+          </group>
+          <group position={[3.45, DESK_H, 1.25]}>
+            <DeskKeyboard quality={quality} />
+          </group>
+          <group position={[5.6, DESK_H, 1.4]} rotation-y={0.1}>
+            <Mouse />
+          </group>
+          {/* Shared middle: phone under test and a mug */}
+          <group position={[0.2, DESK_H + 0.04, 0.9]} rotation={[-Math.PI / 2, 0, -0.35]}>
+            <Phone quality={quality} docked={false} />
+          </group>
+          <group position={[-0.25, DESK_H, -1.9]}>
+            <Mug />
+          </group>
+          {/* Pre-built asset: potted succulent (desktop only; mobile keeps the scene light). */}
+          {quality === 'high' && <Asset url={ASSETS.pottedSucculent} position={[6.25, DESK_H, -2.7]} scale={10} rotation-y={0.6} />}
+        </group>
+        {/* Tucked-in chair at the right station */}
+        <group position={[3.5, 0, 3.4]} rotation-y={Math.PI - 0.08}>
+          <OfficeChair quality={quality} fabric={ocean} />
+        </group>
+        {/* The empty chair, pulled out and turned toward the viewer */}
+        <group ref={chair} position={[-4.4, 0, reducedMotion ? 4.9 : 2.6]} rotation-y={reducedMotion ? 0.55 : Math.PI - 0.1}>
+          <OfficeChair quality={quality} fabric={ice} />
+        </group>
+      </group>
+      <SoftShadow quality={quality} y={0.002} scale={6.2} opacity={0.5} blur={2.2} far={2.4} frames={quality === 'low' ? 200 : undefined} />
     </group>
   )
 }
 
 export default function CareersScene({ frameloop, quality, progress, reducedMotion }: SceneProps) {
   return (
-    <Stage frameloop={frameloop} quality={quality} fov={34} label="A rising spiral of steps with a sphere climbing toward the top, representing growth">
-      <ResponsiveCamera base={8.5} narrow={11.5} y={1.6} lookAt={[0, -0.3, 0]} />
-      <Parallax reducedMotion={reducedMotion} strength={0.15}>
-        <Spiral progress={progress} reducedMotion={reducedMotion} />
+    <Stage
+      frameloop={frameloop}
+      quality={quality}
+      fov={30}
+      shadowExtent={4.5}
+      label="A shared developer workstation: two displays showing code and a web app, keyboards, office chairs and a plant, with one chair turned out in welcome"
+    >
+      <FitCamera width={6.6} height={3.9} target={[0, 1.3, 0]} pitch={0.34} margin={1.02} />
+      <Parallax reducedMotion={reducedMotion} strength={0.12}>
+        <Workstation progress={progress} reducedMotion={reducedMotion} quality={quality} />
       </Parallax>
-      <SoftShadow quality={quality} y={-1.41} opacity={0.28} />
+      <SoftShadow quality={quality} y={-0.3} scale={8.4} opacity={0.24} blur={2.8} far={1} frames={1} />
     </Stage>
   )
 }

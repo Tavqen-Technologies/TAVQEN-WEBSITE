@@ -9,19 +9,19 @@ import { MediaLibrary } from './pages/MediaLibraryPage'
 import type { FieldDef } from './resources'
 
 export const inputCls =
-  'w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-3 transition focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10 aria-[invalid=true]:border-danger'
+  'w-full rounded-lg border border-line bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted transition hover:border-line-strong focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-cyan/30 aria-[invalid=true]:border-danger'
 
 export function FieldShell({ label, help, error, required, htmlFor, children }: { label: string; help?: string; error?: string; required?: boolean; htmlFor?: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-[0.8125rem] font-medium text-ink">
+      <label htmlFor={htmlFor} className="mb-2 block text-[0.8125rem] font-medium text-ink">
         {label}
         {required && <span className="text-accent"> *</span>}
       </label>
       {children}
-      {help && !error && <p className="mt-1 text-xs text-ink-3">{help}</p>}
+      {help && !error && <p className="mt-1.5 text-xs leading-relaxed text-ink-3">{help}</p>}
       {error && (
-        <p role="alert" className="mt-1 text-xs font-medium text-danger">
+        <p role="alert" className="mt-1.5 text-xs font-medium text-danger">
           {error}
         </p>
       )}
@@ -43,7 +43,7 @@ function TagsInput({ id, value, onChange, placeholder }: { id: string; value: st
     } else if (e.key === 'Backspace' && !draft && value.length) onChange(value.slice(0, -1))
   }
   return (
-    <div className={`${inputCls} flex min-h-[42px] flex-wrap items-center gap-1.5 py-1.5`}>
+    <div className={`${inputCls} flex min-h-[44px] flex-wrap items-center gap-2 py-2`}>
       {value.map((v, i) => (
         <span key={`${v}-${i}`} className="inline-flex max-w-full items-center gap-1 rounded-md bg-mist px-2 py-0.5 text-xs">
           <span className="truncate">{v}</span>
@@ -68,10 +68,10 @@ function Repeater({ value, onChange, columns, addLabel }: { value: Row[]; onChan
     onChange(next)
   }
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {value.map((row, i) => (
-        <div key={i} className="flex gap-2 rounded-lg border border-line bg-canvas p-2.5">
-          <div className={`grid flex-1 gap-2 ${columns.length > 2 ? 'sm:grid-cols-[1fr_1fr_1.6fr_auto]' : columns.some((c) => c.type === 'textarea') ? '' : 'sm:grid-cols-2'}`}>
+        <div key={i} className="flex gap-3 rounded-lg border border-line bg-canvas p-3">
+          <div className={`grid flex-1 gap-2.5 ${columns.length > 2 ? 'sm:grid-cols-[1fr_1fr_1.6fr_auto]' : columns.some((c) => c.type === 'textarea') ? '' : 'sm:grid-cols-2'}`}>
             {columns.map((c) =>
               c.type === 'checkbox' ? (
                 <label key={c.key} className="flex items-center gap-2 text-xs whitespace-nowrap text-ink-2">
@@ -224,9 +224,9 @@ export function FieldInput({ field, value, onChange, error, disabled }: FieldInp
       break
     case 'color':
       control = (
-        <div className="flex items-center gap-2">
-          <input type="color" aria-label={`${field.label} picker`} value={String(value || '#7354d8')} onChange={(e) => onChange(e.target.value)} className="h-10 w-12 cursor-pointer rounded border border-line" />
-          <input {...common} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} placeholder="#7354D8" />
+        <div className="flex items-center gap-3">
+          <input type="color" aria-label={`${field.label} picker`} value={String(value || '#00cfe8')} onChange={(e) => onChange(e.target.value)} className="h-10 w-12 cursor-pointer rounded border border-line" />
+          <input {...common} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} placeholder="#00CFE8" />
         </div>
       )
       break
@@ -237,7 +237,7 @@ export function FieldInput({ field, value, onChange, error, disabled }: FieldInp
       control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add item" columns={[{ key: 'title', label: 'Title' }, { key: 'description', label: 'Description', type: 'textarea' }]} />
       break
     case 'links':
-      control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add link" columns={[{ key: 'label', label: 'Label (e.g. LinkedIn)' }, { key: 'url', label: 'https://…', type: 'url' }]} />
+      control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add link" columns={[{ key: 'label', label: 'Platform (e.g. LinkedIn)' }, { key: 'url', label: 'Full profile URL, https://…', type: 'url' }]} />
       break
     case 'downloads':
       control = (
@@ -260,7 +260,7 @@ export function FieldInput({ field, value, onChange, error, disabled }: FieldInp
     case 'gallery': {
       const items = ((value as { media: Media; caption: string }[]) ?? []).filter((i) => i?.media)
       control = (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {items.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((it, i) => (

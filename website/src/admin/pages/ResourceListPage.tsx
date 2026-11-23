@@ -94,7 +94,7 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
           ) : undefined
         }
       />
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <input type="search" aria-label={`Search ${def.label}`} placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className={`${inputCls} sm:w-72`} />
         {def.publishable && (
           <select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} className={`${inputCls} sm:w-44`}>
@@ -124,14 +124,14 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
         <div className="overflow-hidden rounded-xl border border-line bg-paper">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-[#FBFAFD] text-xs font-semibold tracking-wide text-ink-2 uppercase">
+              <thead className="bg-raised text-xs font-semibold tracking-wide text-ink-2 uppercase">
                 <tr>
                   {def.columns.map((c) => (
-                    <th key={c.key} scope="col" className="px-4 py-3 font-semibold">
+                    <th key={c.key} scope="col" className="px-5 py-3.5 font-semibold">
                       {c.label}
                     </th>
                   ))}
-                  <th scope="col" className="px-4 py-3 text-right">
+                  <th scope="col" className="px-5 py-3.5 text-right">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -148,9 +148,9 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
                   />
                 ) : (
                   rows.map((row) => (
-                    <tr key={row.id} className="border-t border-line transition-colors hover:bg-[#FBFAFD]">
+                    <tr key={row.id} className="border-t border-line transition-colors hover:bg-raised">
                       {def.columns.map((c, i) => (
-                        <td key={c.key} className="px-4 py-3">
+                        <td key={c.key} className="px-5 py-3.5">
                           {i === 0 && c.kind !== 'media' ? (
                             <Link to={`/admin/${def.key}/${row.id}`} className="font-medium hover:text-accent">
                               <Cell row={row} col={c} />
@@ -164,29 +164,29 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
                           )}
                         </td>
                       ))}
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1 whitespace-nowrap">
+                      <td className="px-5 py-3.5">
+                        <div className="flex justify-end gap-1.5 whitespace-nowrap">
                           {def.publishable && canPublish && (
                             row.status === 'published' ? (
-                              <button className="rounded-md px-2 py-1 text-xs font-medium text-ink-2 hover:bg-mist hover:text-ink" onClick={() => action.mutate({ row, act: 'unpublish' })}>
+                              <button className="rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-mist hover:text-ink" onClick={() => action.mutate({ row, act: 'unpublish' })}>
                                 Unpublish
                               </button>
                             ) : (
-                              <button className="rounded-md px-2 py-1 text-xs font-medium text-success hover:bg-[#E7F4EC]" onClick={() => action.mutate({ row, act: 'publish' })}>
+                              <button className="rounded-md px-2.5 py-1.5 text-xs font-medium text-success hover:bg-success-soft" onClick={() => action.mutate({ row, act: 'publish' })}>
                                 Publish
                               </button>
                             )
                           )}
                           {def.previewPath && row.slug ? (
-                            <a href={`${def.previewPath(row)}${String(def.previewPath(row)).includes('#') ? '' : '?preview=1'}`} target="_blank" rel="noopener" className="rounded-md px-2 py-1 text-xs font-medium text-ink-2 hover:bg-mist hover:text-ink">
+                            <a href={`${def.previewPath(row)}${String(def.previewPath(row)).includes('#') ? '' : '?preview=1'}`} target="_blank" rel="noopener" className="rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-mist hover:text-ink">
                               Preview
                             </a>
                           ) : null}
-                          <Link to={`/admin/${def.key}/${row.id}`} className="rounded-md px-2 py-1 text-xs font-medium text-ink-2 hover:bg-mist hover:text-ink">
+                          <Link to={`/admin/${def.key}/${row.id}`} className="rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-mist hover:text-ink">
                             {canWrite ? 'Edit' : 'View'}
                           </Link>
                           {canDelete && (
-                            <button className="rounded-md px-2 py-1 text-xs font-medium text-danger hover:bg-[#FDECEA]" onClick={() => setDeleting(row)}>
+                            <button className="rounded-md px-2.5 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft" onClick={() => setDeleting(row)}>
                               Delete
                             </button>
                           )}
@@ -199,13 +199,13 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
             </table>
           </div>
           {(list.data?.count ?? 0) > PAGE_SIZE && (
-            <div className="border-t border-line p-3">
+            <div className="border-t border-line p-4">
               <Pagination page={page} count={list.data!.count} pageSize={PAGE_SIZE} onChange={setPage} />
             </div>
           )}
         </div>
       )}
-      <p className="mt-3 text-xs text-ink-3">{list.data ? `${list.data.count} total` : ''}</p>
+      <p className="mt-4 text-xs text-ink-3">{list.data ? `${list.data.count} total` : ''}</p>
       <ConfirmDialog
         open={!!deleting}
         title={`Delete ${def.singular.toLowerCase()}?`}

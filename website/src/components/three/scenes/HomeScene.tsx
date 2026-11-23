@@ -1,92 +1,84 @@
-import { RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
 
-import { Parallax, ResponsiveCamera, SoftShadow, Stage, useMaterials, type SceneProps } from '../common'
+import { FitCamera, Parallax, SoftShadow, Stage, ease, type SceneProps } from '../common'
+import { InterfacePanel, Laptop, Monitor, Phone, Platform, Tablet } from '../models/devices'
+import { drawCodeEditor } from '../textures'
 
 /**
- * HOME — "The Tavqen Monolith".
- * Nine rounded slabs stacked into a tower that twists and breathes, like a
- * sculpture being turned by hand. A single accent slab marks the brand; an
- * accent sphere orbits on a thin chrome ring. Scroll increases the twist and
- * lowers the camera, pointer tilts the whole sculpture.
+ * HOME — "Digital ecosystem".
+ * A product-render composition of everything Tavqen builds for: a desktop
+ * display open in a code editor (where the work happens), a laptop running a
+ * web dashboard, a tablet on a stand and a docked phone, grounded on a
+ * two-tier platform. A terminal and an analytics card float behind, tying the
+ * devices into one system. On load the display wakes and the laptop lid
+ * opens; afterwards the platform turns very slowly, scroll tilts it away and
+ * the pointer steers it gently.
  */
-const SLABS = 9
+const OPEN = 0.26 // final lid lean (radians back from vertical)
+const CLOSED = -1.25
 
-function Monolith({ progress, reducedMotion }: Pick<SceneProps, 'progress' | 'reducedMotion'>) {
-  const m = useMaterials()
-  const slabs = useRef<(THREE.Mesh | null)[]>([])
-  const orbit = useRef<THREE.Group>(null)
-  const tower = useRef<THREE.Group>(null)
+function Ecosystem({ progress, reducedMotion, quality }: Pick<SceneProps, 'progress' | 'reducedMotion' | 'quality'>) {
+  const group = useRef<THREE.Group>(null)
+  const lid = useRef<number>(reducedMotion || quality === 'low' ? OPEN : CLOSED)
+  const start = useRef<number | null>(null)
+  const power = useRef(reducedMotion ? 1 : 0)
 
   useFrame((state, delta) => {
-    const t = reducedMotion ? 0.6 : state.clock.elapsedTime
+    const t = state.clock.elapsedTime
+    if (start.current === null) start.current = t
+    const since = t - start.current
+    // Lid opens after a short beat.
+    power.current = ease(power.current, since > 0.2 ? 1 : 0, 2.4, delta, reducedMotion)
+    if (since > 0.35) lid.current = ease(lid.current, OPEN, 2.6, delta, reducedMotion)
     const p = progress.current
-    const twist = 0.16 + p * 0.22
-    slabs.current.forEach((mesh, i) => {
-      if (!mesh) return
-      const phase = i / (SLABS - 1)
-      const target = phase * twist * SLABS * 0.9 + Math.sin(t * 0.55 + i * 0.45) * 0.12
-      mesh.rotation.y = THREE.MathUtils.damp(mesh.rotation.y, target, 3, delta)
-      mesh.position.y = (i - (SLABS - 1) / 2) * 0.36 + Math.sin(t * 0.8 + i * 0.6) * 0.012
-    })
-    if (tower.current) {
-      tower.current.rotation.y = THREE.MathUtils.damp(tower.current.rotation.y, (reducedMotion ? 0 : t * 0.08) - p * 0.6, 2, delta)
-      tower.current.position.y = THREE.MathUtils.damp(tower.current.position.y, p * 0.5, 3, delta)
-    }
-    if (orbit.current) {
-      orbit.current.rotation.y = reducedMotion ? 1.2 : t * 0.35
-      orbit.current.rotation.z = 0.28 + Math.sin(t * 0.3) * 0.04
+    if (group.current) {
+      const sway = reducedMotion ? 0 : Math.sin(t * 0.16) * 0.1
+      group.current.rotation.y = ease(group.current.rotation.y, -0.16 + sway - p * 0.35, 2, delta, reducedMotion)
+      group.current.rotation.x = ease(group.current.rotation.x, p * 0.12, 2, delta, reducedMotion)
+      group.current.position.y = ease(group.current.position.y, p * 0.35, 2, delta, reducedMotion)
     }
   })
 
   return (
-    <group ref={tower}>
-      {Array.from({ length: SLABS }).map((_, i) => {
-        const isAccent = i === 6
-        const isInk = i === 2
-        const w = 1.7 - Math.abs(i - 4) * 0.06
-        return (
-          <RoundedBox
-            key={i}
-            ref={(el) => {
-              slabs.current[i] = el
-            }}
-            args={[w, 0.3, w * 0.62]}
-            radius={0.08}
-            smoothness={4}
-            castShadow
-            receiveShadow
-            material={isAccent ? m.accent : isInk ? m.ink : i % 3 === 0 ? m.lavender : m.porcelain}
-          />
-        )
-      })}
-      <group ref={orbit}>
-        <mesh rotation-x={Math.PI / 2} material={m.chrome}>
-          <torusGeometry args={[2.05, 0.008, 8, 160]} />
-        </mesh>
-        <mesh position={[2.05, 0, 0]} castShadow material={m.accent}>
-          <sphereGeometry args={[0.16, 48, 48]} />
-        </mesh>
-        <mesh position={[-2.05, 0, 0]} material={m.porcelain}>
-          <sphereGeometry args={[0.07, 32, 32]} />
-        </mesh>
+    <group ref={group}>
+      <Platform radius={4.05} quality={quality} />
+      <group position={[0.15, 0, -1.75]}>
+        <Monitor draw={drawCodeEditor} artKey="editor" quality={quality} width={5.0} height={2.95} lift={1.5} powerRef={power} />
       </group>
+      <group position={[-1.45, 0, 0.75]} rotation-y={0.32}>
+        <Laptop openRef={lid} quality={quality} />
+      </group>
+      <group position={[2.55, 0, 0.15]} rotation-y={-0.48}>
+        <Tablet quality={quality} />
+      </group>
+      <group position={[1.05, 0, 1.75]} rotation-y={-0.22}>
+        <Phone quality={quality} />
+      </group>
+      <InterfacePanel kind="terminal" width={1.5} height={1.04} position={[-3.05, 3.85, -2.1]} rotation-y={0.34} floatPhase={0} reducedMotion={reducedMotion} />
+      <InterfacePanel kind="chart" width={1.4} height={1.0} position={[3.2, 3.55, -1.85]} rotation-y={-0.34} floatPhase={1.7} reducedMotion={reducedMotion} />
+      {/* Contact shadow on the platform's top face; rotates with the composition. */}
+      <SoftShadow quality={quality} y={0.002} scale={8.2} opacity={0.5} blur={2} far={1.6} frames={quality === 'low' ? 2 : undefined} />
     </group>
   )
 }
 
 export default function HomeScene({ frameloop, quality, progress, reducedMotion }: SceneProps) {
   return (
-    <Stage frameloop={frameloop} quality={quality} label="Abstract sculpture of twisting stacked slabs representing the Tavqen brand">
-      <ResponsiveCamera base={8.2} narrow={11} y={0.9} />
-      <Parallax reducedMotion={reducedMotion} strength={0.22}>
-        <group rotation={[0.08, -0.5, 0]}>
-          <Monolith progress={progress} reducedMotion={reducedMotion} />
-        </group>
+    <Stage
+      frameloop={frameloop}
+      quality={quality}
+      fov={30}
+      shadowExtent={5}
+      label="A desktop display showing a code editor, a laptop, a tablet on a stand and a docked phone on a white and silver platform, with a floating terminal and analytics card: Tavqen's digital ecosystem"
+    >
+      <FitCamera width={8.5} height={5.5} target={[0, 2.0, 0]} pitch={0.28} margin={1.02} />
+      <Parallax reducedMotion={reducedMotion} strength={0.14}>
+        <Ecosystem progress={progress} reducedMotion={reducedMotion} quality={quality} />
       </Parallax>
-      <SoftShadow quality={quality} y={-1.95} opacity={0.32} />
+      {/* The platform is round, so its own ground shadow never needs re-rendering. */}
+      <SoftShadow quality={quality} y={-0.3} scale={11} opacity={0.28} blur={2.8} far={1.2} frames={1} />
     </Stage>
   )
 }

@@ -92,13 +92,15 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/products/',
     titleKey: 'name',
     publishable: true,
-    description: 'Tavqen’s own software products. Download buttons only show for Available products with verified links.',
+    description:
+      'Tavqen’s own software products. Publishing makes a product public; choosing it in Pages & sections → Home → featured_products shows it on the home page. Download buttons only show for Available products with verified links.',
     columns: [
       { key: 'cover', label: '', kind: 'media' },
       { key: 'name', label: 'Name' },
       { key: 'lifecycle', label: 'Lifecycle', kind: 'badge' },
       { key: 'category_name', label: 'Category' },
-      { key: 'is_featured', label: 'Featured', kind: 'bool' },
+      // Mirrors the Home → featured_products selection (kept in sync by the server).
+      { key: 'is_featured', label: 'On home page', kind: 'bool' },
       STATUS_COL,
       UPDATED_COL,
     ],
@@ -114,7 +116,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: 'lifecycle', label: 'Lifecycle status', type: 'select', options: LIFECYCLE, required: true },
       { name: 'current_version', label: 'Current version', type: 'text' },
       { name: 'accent_color', label: 'Accent colour', type: 'color' },
-      { name: 'is_featured', label: 'Feature on home page', type: 'boolean' },
+      // Home page featuring is chosen in Pages & sections → Home → featured_products (one place, with ordering).
       { name: 'platforms', label: 'Supported platforms', type: 'tags', wide: true, placeholder: 'Windows, macOS…' },
       { name: 'features', label: 'Features', type: 'items', wide: true, section: 'Details' },
       { name: 'download_links', label: 'Official download links', type: 'downloads', wide: true, section: 'Details', help: 'Only links marked verified are ever shown publicly.' },

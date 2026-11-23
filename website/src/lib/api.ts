@@ -2,6 +2,7 @@
  * Thin fetch wrapper for the Django API.
  * - Same-origin session auth (cookies) with Django CSRF token header.
  * - Normalises the backend error envelope into ApiError.
+ * - Detects a lost session (see onSessionLost) and retries once on a stale CSRF token.
  */
 
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api/v1'
@@ -42,11 +43,32 @@ export async function ensureCsrf(force = false): Promise<void> {
   return csrfPromise
 }
 
+/*
+ * Session loss. The CMS authenticates with a Django session cookie (HttpOnly,
+ * never readable here). If that session ends while a CMS tab is open —
+ * it expires, the user signs out in another tab, or signs in to /django-admin/
+ * as someone else — the server answers every CMS request with
+ * "Authentication credentials were not provided." Listeners (the CMS
+ * AuthProvider) are told once per occurrence so they can send the user back
+ * to the sign-in page instead of showing a broken screen.
+ */
+const SESSION_LOST_CODES = new Set(['not_authenticated', 'authentication_failed'])
+const sessionListeners = new Set<() => void>()
+
+export function onSessionLost(listener: () => void): () => void {
+  sessionListeners.add(listener)
+  return () => {
+    sessionListeners.delete(listener)
+  }
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
   query?: Record<string, string | number | boolean | undefined | null>
+  /** Internal: set on the single automatic retry after a CSRF token refresh. */
+  csrfRetried?: boolean
 }
 
 export function buildUrl(path: string, query?: RequestOptions['query']): string {
@@ -97,6 +119,19 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     const err = data?.error
     if (res.status === 429) {
       throw new ApiError(429, 'Too many requests. Please wait a little and try again.', 'throttled')
+    }
+    if (res.status === 401 || res.status === 403) {
+      // Stale CSRF token (Django rotates it on sign-in, possibly in another tab):
+      // fetch a fresh one and retry the write exactly once.
+      if (method !== 'GET' && !opts.csrfRetried && /csrf/i.test(String(err?.message ?? ''))) {
+        await ensureCsrf(true)
+        return request<T>(path, { ...opts, csrfRetried: true })
+      }
+      // The session is gone. Role-based refusals ("permission_denied") are not session loss.
+      if (SESSION_LOST_CODES.has(String(err?.code ?? ''))) {
+        sessionListeners.forEach((fn) => fn())
+        throw new ApiError(res.status, 'Your session has ended. Please sign in again.', 'session_expired')
+      }
     }
     throw new ApiError(
       res.status,

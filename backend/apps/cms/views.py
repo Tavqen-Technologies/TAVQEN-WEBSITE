@@ -26,7 +26,7 @@ from apps.services.models import Service
 from apps.services.serializers import ServicePublicSerializer
 from apps.team.models import TeamMember
 
-from .models import FAQ, LegalPage, NavigationItem, PageContent, PageSection, SEOSettings, SiteSettings
+from .models import FAQ, LegalPage, NavigationItem, PageContent, PageSection, SectionProduct, SEOSettings, SiteSettings
 from .serializers import (
     AuditLogSerializer,
     FAQAdminSerializer,
@@ -71,6 +71,28 @@ def _page_queryset():
     ).select_related("og_image")
 
 
+HOME_FEATURED_PRODUCT_LIMIT = 6
+
+
+def _home_featured_products(page: PageContent) -> list[Product]:
+    """
+    Products for the home page, in the order chosen in Home → featured_products.
+
+    Only *published* products are returned: choosing a product features it but
+    never publishes it, and a product that is later unpublished or archived
+    disappears from the home page on its own. If the section does not exist
+    (older databases), fall back to the products flagged as featured.
+    """
+    base = Product.objects.published().select_related("category", "logo", "cover")
+    section = next((s for s in page.sections.all() if s.key == "featured_products"), None)
+    if section is None:
+        return list(base.filter(is_featured=True)[:HOME_FEATURED_PRODUCT_LIMIT])
+    links = SectionProduct.objects.filter(section=section, product__in=base).order_by("position", "id")
+    order = [link.product_id for link in links[:HOME_FEATURED_PRODUCT_LIMIT]]
+    by_id = base.in_bulk(order)
+    return [by_id[i] for i in order if i in by_id]
+
+
 @extend_schema(responses=PageContentPublicSerializer)
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -83,10 +105,7 @@ def page_detail(request, key: str):
     data = PageContentPublicSerializer(page, context={"request": request}).data
     if key == "home":
         ctx = {"request": request}
-        data["featured_products"] = ProductListSerializer(
-            Product.objects.published().filter(is_featured=True).select_related("category", "logo", "cover")[:4],
-            many=True, context=ctx,
-        ).data
+        data["featured_products"] = ProductListSerializer(_home_featured_products(page), many=True, context=ctx).data
         data["featured_projects"] = ProjectListSerializer(
             Project.objects.published().filter(is_featured=True).select_related("category", "cover")[:4],
             many=True, context=ctx,
@@ -187,7 +206,7 @@ class PageAdminViewSet(CmsModelViewSet):
 
 
 class PageSectionAdminViewSet(CmsModelViewSet):
-    queryset = PageSection.objects.select_related("page", "image")
+    queryset = PageSection.objects.select_related("page", "image").prefetch_related("product_links")
     serializer_class = PageSectionAdminSerializer
     # Note: "page" is reserved for pagination, so filter by page__key.
     filterset_fields = ["page__key", "is_visible"]
