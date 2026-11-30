@@ -93,6 +93,18 @@ sudo nginx -t && sudo systemctl reload nginx
 
 The config serves hashed assets with immutable caching, `/media/` without script execution, never exposes `private_media`, adds security headers + CSP, rate-limits forms and login, and routes page URLs through Django so crawlers get per-page meta tags.
 
+## 6b. CRM scheduled jobs
+
+Follow-up reminder emails and proposal expiry run every 10 minutes (both idempotent):
+
+```bash
+sudo cp /srv/tavqen/app/deploy/systemd/tavqen-crm.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now tavqen-crm.timer
+sudo systemctl start tavqen-crm.service && journalctl -u tavqen-crm --since -5min
+```
+
+Reminders need SMTP (`EMAIL_HOST`); without it nothing is sent and due follow-ups still show on the Sales overview. PDF generation uses ReportLab (pure Python, in `requirements.txt`; no system packages).
+
 ## 7. Backups
 
 ```bash

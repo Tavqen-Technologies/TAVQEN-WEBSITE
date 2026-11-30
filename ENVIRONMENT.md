@@ -56,6 +56,34 @@ If `EMAIL_HOST` is empty, notifications are skipped and everything else works (s
 
 `THROTTLE_ANON` (600/hour), `THROTTLE_USER` (5000/hour), `THROTTLE_SUBMISSIONS` (10/hour), `THROTTLE_LOGIN` (10/hour), `THROTTLE_PASSWORD_RESET` (5/hour). Throttle state uses the local-memory cache, i.e. it is per Gunicorn worker; Nginx `limit_req` (see `deploy/nginx`) provides a global limit in front.
 
+## Client Portal
+
+All optional; see `docs/CLIENT_PORTAL.md`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `CLIENT_PORTAL_URL` | `SITE_URL` | Public origin used in invitation and password-reset links (`<url>/client/...`) |
+| `CLIENT_INVITATION_EXPIRY_HOURS` | `48` | How long an invitation link stays valid |
+| `CLIENT_DOCUMENT_MAX_BYTES` | `10485760` (10 MB) | Max staff document upload. Keep below nginx `client_max_body_size` (12m) |
+| `CLIENT_ATTACHMENT_MAX_BYTES` | `5242880` (5 MB) | Max support attachment |
+| `THROTTLE_CLIENT_LOGIN` | `10/hour` | Client sign-in attempts per IP |
+| `THROTTLE_CLIENT_INVITATION` | `20/hour` | Invitation verify/accept per IP |
+| `THROTTLE_CLIENT_PASSWORD_RESET` | `5/hour` | Client password-reset requests per IP |
+| `THROTTLE_CLIENT_INVITE_SEND` | `30/hour` | Invitations sent/resent per IP (staff and owners) |
+
+Invitation, notification and reset emails use the existing SMTP settings (`EMAIL_HOST` …). Without SMTP nothing is sent: invitations are marked “Email not configured” and staff see the single-use link once, to share manually.
+
+## Lead management (CRM)
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `CRM_TIME_ZONE` | `Asia/Kolkata` | Business time zone for CRM dates ("today", overdue follow-ups). Timestamps are stored in UTC; `DJANGO_TIME_ZONE` is not affected |
+| `THROTTLE_PROPOSAL_ACCESS` | `120/hour` | Opening a client proposal link / PDF, per IP |
+| `THROTTLE_PROPOSAL_RESPONSE` | `20/hour` | Client accept / reject / comment, per IP |
+| `THROTTLE_PROPOSAL_SEND` | `60/hour` | Staff sending or resending proposal emails, per IP |
+
+See `docs/CRM_AND_PROPOSALS.md`. Proposal PDFs are stored under `PRIVATE_MEDIA_ROOT/proposals/`.
+
 ## Logging
 
 `LOG_LEVEL` (`INFO`), `LOG_TO_FILE` (`true` in production), `LOG_DIR` (`backend/logs`; production `/srv/tavqen/logs`) — rotating 10 MB × 5.

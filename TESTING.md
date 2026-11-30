@@ -57,3 +57,25 @@ npm run test:e2e
 | Lighthouse | build, `npx vite preview` (with backend running), then `npx lighthouse http://localhost:4173/ [--preset=desktop]` |
 
 Latest results are recorded in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
+
+## CRM and proposals (Phase 1)
+
+* Backend: `apps/crm/tests.py`, `apps/crm/test_api.py`, `apps/proposals/tests.py` (part of `manage.py test apps`).
+* Frontend: `src/test/crm.test.tsx` (part of `npm test`).
+* End to end: `e2e/crm.spec.ts` — the full journey from inquiry to an accepted proposal. It is most reliable against the production build:
+  `npx playwright test -c playwright.preview.config.ts e2e/crm.spec.ts`.
+  Known environment issue (also affects the existing responsive tests): late in a long Playwright session on Windows, browser requests to the Django development server can stall until the session ends. Running a spec on its own avoids it.
+
+## Client Portal (Phase 2)
+
+* Backend: `apps/client_portal/tests.py` (onboarding, isolation, permissions) and `apps/client_portal/test_phase2.py` (cross-organization IDOR on every new endpoint, activity contents, dashboard per capability, ticket transitions and reopen window, approval rounds/history, update attachments, invoice PDF access and content, reminders, support-team scope).
+* Frontend: `src/test/client-portal.test.tsx` (dashboard per role, invoice detail, approval history + response, shared UI).
+* End to end: `e2e/client-portal.spec.ts` - staff set-up through the API, client accepts the invitation, dashboard, project, approval rounds, support with attachment/close/reopen, invoice PDF, activity/notifications, another organization gets 404 everywhere, no horizontal overflow at 360 px.
+  `npx playwright test e2e/client-portal.spec.ts --project=desktop`
+
+## SEO workspace (Phase 3)
+
+* Backend: `apps/seo/tests.py` — public metadata, robots.txt and sitemap unchanged by workspace activity; overview keeps existing keys; completeness; resolve refused while a finding is still detected and accepted once fixed; ignore needs a reason; task workflow and permissions (publisher vs. editor vs. no SEO access); completing a task leaves the finding open; Search Console period comparison and CTR opportunities; internal linking; period report and CSV.
+* Frontend: `src/test/seo.test.tsx`.
+* End to end: `e2e/seo-workflow.spec.ts` (audit → refused resolve → task from finding → review → complete; reports CSV; links; no overflow at 360 px).
+
