@@ -21,6 +21,9 @@ class MediaAsset(TimeStampedModel):
     title = models.CharField(max_length=160, blank=True)
     alt_text = models.CharField(max_length=250, blank=True, help_text="Describe the image for screen readers.")
     caption = models.CharField(max_length=250, blank=True)
+    is_decorative = models.BooleanField(
+        default=False, help_text="Purely decorative images are announced with an empty alt attribute."
+    )
     original_filename = models.CharField(max_length=255, blank=True)
     mime_type = models.CharField(max_length=60, blank=True)
     size_bytes = models.PositiveIntegerField(default=0)

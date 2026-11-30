@@ -52,17 +52,6 @@ export default function JobDetailPage() {
         title={job.seo_title || job.title}
         description={job.seo_description || job.summary}
         type="article"
-        jsonLd={{
-          '@context': 'https://schema.org',
-          '@type': 'JobPosting',
-          title: job.title,
-          description: job.description || job.summary,
-          datePosted: job.published_at ?? undefined,
-          validThrough: job.closes_on ?? undefined,
-          employmentType: job.employment_type.toUpperCase(),
-          hiringOrganization: { '@type': 'Organization', name: 'Tavqen Technology' },
-          jobLocationType: job.workplace === 'remote' ? 'TELECOMMUTE' : undefined,
-        }}
       />
       <PreviewBanner status={job.status} />
       <section className="hero-pad hero-band relative overflow-hidden border-b border-line pb-12 md:pb-16">

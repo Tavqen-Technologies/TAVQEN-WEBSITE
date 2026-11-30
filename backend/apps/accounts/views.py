@@ -8,20 +8,23 @@ from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.utils.decorators import method_decorator
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers as drf_serializers
 from rest_framework import status, viewsets
-from rest_framework.exceptions import ValidationError
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
-from apps.core.permissions import IsCmsUser, IsSuperAdmin, is_cms_user
+from apps.core.access import STAFF_ROLES, ResourcePermission, catalogue, role_of
+from apps.core.permissions import IsCmsUser, is_cms_user
 from apps.core.throttles import LoginThrottle, PasswordResetThrottle
 from apps.core.utils import notify
 
-from .models import User
+from .models import Role, User
 from .serializers import (
     LoginSerializer,
     MeSerializer,
@@ -158,24 +161,50 @@ class PasswordResetConfirmView(APIView):
 
 
 class UserAdminViewSet(viewsets.ModelViewSet):
-    """Manage CMS administrators. SUPER_ADMIN only."""
+    """Internal staff accounts, roles and individual permissions.
 
-    queryset = User.objects.all()
+    Requires ``users.manage`` (SUPER_ADMIN and ADMIN; never grantable). Only a super
+    administrator can create, change or delete a super administrator. Nobody can change
+    their own role, permissions or active status.
+    """
+
+    # Client Portal accounts are managed in Client Management, never here.
+    queryset = User.objects.exclude(role=Role.CLIENT)
     serializer_class = UserAdminSerializer
-    permission_classes = [IsSuperAdmin]
+    permission_classes = [ResourcePermission]
+    permission_resource = "users"
+    permission_actions = {"catalogue": "manage", "list": "manage", "retrieve": "manage", "create": "manage",
+                          "update": "manage", "partial_update": "manage", "destroy": "manage"}
     search_fields = ["email", "first_name", "last_name"]
     filterset_fields = ["role", "is_active"]
 
+    @extend_schema(responses=inline_serializer("PermissionCatalogue", {"categories": drf_serializers.ListField()}))
+    @action(detail=False, methods=["get"])
+    def catalogue(self, request):
+        """Every permission, grouped by sidebar category, with each role's defaults."""
+        return Response({**catalogue(), "roles": [{"value": r.value, "label": r.label} for r in Role if r in STAFF_ROLES]})
+
     def perform_create(self, serializer):
         user = serializer.save()
-        record(self.request, AuditLog.Action.CREATE, "users", user, {"role": user.role})
+        record(self.request, AuditLog.Action.CREATE, "users", user, {"role": user.role, "extra_permissions": user.extra_permissions})
 
     def perform_update(self, serializer):
+        before_role, before = serializer.instance.role, set(serializer.instance.extra_permissions or [])
         user = serializer.save()
-        record(self.request, AuditLog.Action.UPDATE, "users", user, {k: str(v) for k, v in serializer.validated_data.items() if k != "password"})
+        changes = {k: str(v) for k, v in serializer.validated_data.items() if k not in {"password", "extra_permissions"}}
+        if "password" in serializer.validated_data:
+            changes["password"] = "changed"
+        after = set(user.extra_permissions or [])
+        if after != before:
+            changes.update({"event": "permissions_changed", "granted": sorted(after - before), "revoked": sorted(before - after)})
+        if user.role != before_role:
+            changes["role"] = [before_role, user.role]
+        record(self.request, AuditLog.Action.UPDATE, "users", user, changes)
 
     def perform_destroy(self, instance):
         if instance.pk == self.request.user.pk:
             raise ValidationError("You cannot delete your own account.")
+        if (instance.is_superuser or instance.role == Role.SUPER_ADMIN) and role_of(self.request.user) != Role.SUPER_ADMIN:
+            raise PermissionDenied("Only a super administrator can delete a super administrator account.")
         record(self.request, AuditLog.Action.DELETE, "users", instance)
         instance.delete()

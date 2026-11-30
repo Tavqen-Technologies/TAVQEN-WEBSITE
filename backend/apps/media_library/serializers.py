@@ -19,6 +19,12 @@ class MediaPublicSerializer(serializers.ModelSerializer):
     def get_url(self, obj) -> str:
         return obj.file.url if obj.file else ""
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.is_decorative:
+            data["alt_text"] = ""  # decorative images are intentionally silent for screen readers
+        return data
+
 
 class MediaAdminSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
@@ -27,7 +33,7 @@ class MediaAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = MediaAsset
         fields = [
-            "id", "url", "file", "title", "alt_text", "caption", "original_filename",
+            "id", "url", "file", "title", "alt_text", "is_decorative", "caption", "original_filename",
             "mime_type", "size_bytes", "width", "height", "created_at", "updated_at",
         ]
         read_only_fields = ["original_filename", "mime_type", "size_bytes", "width", "height", "created_at", "updated_at"]

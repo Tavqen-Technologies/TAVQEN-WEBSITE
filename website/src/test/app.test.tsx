@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { ApiError, buildUrl } from '../lib/api'
+import { ADMIN_GRANTS, EDITOR_GRANTS } from './grants'
 import { mockApi, page, paginated, product, renderRoute } from './utils'
 
 const base = {
@@ -219,7 +220,7 @@ describe('forms', () => {
 describe('admin', () => {
   it('redirects unauthenticated users to login and signs in', async () => {
     let authed = false
-    const me = { id: 1, email: 'admin@example.com', first_name: 'Ada', last_name: '', role: 'ADMIN', permissions: { publish: true, delete: true, submissions: true, settings: true, users: false }, last_login: null }
+    const me = { id: 1, email: 'admin@example.com', first_name: 'Ada', last_name: '', role: 'ADMIN', grants: ADMIN_GRANTS, permissions: { publish: true, delete: true, submissions: true, settings: true, users: true }, last_login: null }
     mockApi({
       'GET /api/v1/auth/me/': () => (authed ? me : new Response(JSON.stringify({ error: { message: 'no' } }), { status: 403, headers: { 'content-type': 'application/json' } })),
       'GET /api/v1/auth/csrf/': undefined,
@@ -241,13 +242,16 @@ describe('admin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument()
     expect(screen.getByText('Published products').nextSibling).toHaveTextContent('1')
-    expect(screen.getByRole('link', { name: 'Inquiries' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Administrators' })).not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'CMS' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Inbox & careers' })) // categories start collapsed
+    expect(within(nav).getByRole('link', { name: 'Inquiries' })).toBeInTheDocument()
+    await userEvent.click(within(nav).getByRole('button', { name: 'System' }))
+    expect(within(nav).getByRole('link', { name: 'Staff & permissions' })).toBeInTheDocument() // admins manage staff
   })
 
   it('hides confidential modules from editors', async () => {
     mockApi({
-      'GET /api/v1/auth/me/': { id: 2, email: 'ed@example.com', first_name: '', last_name: '', role: 'EDITOR', permissions: { publish: false, delete: false, submissions: false, settings: false, users: false }, last_login: null },
+      'GET /api/v1/auth/me/': { id: 2, email: 'ed@example.com', first_name: '', last_name: '', role: 'EDITOR', grants: EDITOR_GRANTS, permissions: { publish: false, delete: false, submissions: false, settings: false, users: false }, last_login: null },
       'GET /api/v1/admin/products/': paginated([{ id: 5, name: 'Draft thing', slug: 'draft-thing', status: 'draft', lifecycle: 'in_development', category_name: '', is_featured: false, cover: null, updated_at: '2026-01-01' }]),
     })
     renderRoute('/admin/products')

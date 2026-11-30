@@ -209,7 +209,6 @@ export default function HomePage() {
       <Seo
         title={hero.seo_title || undefined}
         description={hero.seo_description || hero.hero_subtitle}
-        jsonLd={{ '@context': 'https://schema.org', '@type': 'Organization', name: 'Tavqen Technology', url: typeof window !== 'undefined' ? window.location.origin : undefined, logo: typeof window !== 'undefined' ? `${window.location.origin}/brand/tavqen-icon-512.png` : undefined }}
       />
 
       {/* 1 — Hero: who we are, what we do, what makes us different, where to go next */}

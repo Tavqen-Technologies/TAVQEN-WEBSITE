@@ -22,6 +22,9 @@ const ContactPage = lazy(() => import('./pages/public/ContactPage'))
 const LegalPage = lazy(() => import('./pages/public/LegalPage'))
 const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'))
 const AdminApp = lazy(() => import('./admin/AdminApp'))
+const ClientApp = lazy(() => import('./client/ClientApp'))
+// Private, token-based proposal page: no site chrome, noindex (see ProposalViewPage).
+const ProposalViewPage = lazy(() => import('./pages/public/ProposalViewPage'))
 
 export function createQueryClient() {
   return new QueryClient({
@@ -45,6 +48,29 @@ export function AppRoutes() {
             }
           >
             <AdminApp />
+          </Suspense>
+        }
+      />
+      {/* Client Portal: separate layout, auth context and chunk. */}
+      <Route
+        path="/client/*"
+        element={
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center bg-mist">
+                <BrandLoader label="Loading client portal" />
+              </div>
+            }
+          >
+            <ClientApp />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/proposal/:token"
+        element={
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-mist"><BrandLoader label="Loading proposal" /></div>}>
+            <ProposalViewPage />
           </Suspense>
         }
       />

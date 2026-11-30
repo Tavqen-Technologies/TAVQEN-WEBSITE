@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:0;background:#F4F8FA;font-family:Arial,Helvetica,sans-serif;color:#17212B;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F8FA;padding:32px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E5EDF2;border-radius:12px;">
+            <tr>
+              <td style="padding:24px 32px;border-bottom:1px solid #E5EDF2;">
+                <span style="font-size:16px;font-weight:bold;color:#17212B;">{{ site_name }}</span>
+                <div style="margin-top:4px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#1261A0;">Proposal {{ number }}</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px 32px;font-size:15px;line-height:1.6;">
+                <p style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#17212B;">{{ title }}</p>
+                <p style="margin:0 0 14px;">Hello{% if client_name %} {{ client_name }}{% endif %},</p>
+                <p style="margin:0 0 14px;">{{ site_name }} has shared proposal <strong>{{ number }}</strong> (version {{ version }}) with you.{% if valid_until %} It is valid until <strong>{{ valid_until|date:"j M Y" }}</strong>.{% endif %}</p>
+                {% if message %}<p style="margin:0 0 14px;white-space:pre-line;">{{ message }}</p>{% endif %}
+                <p style="margin:0 0 22px;">
+                  <a href="{{ link }}" style="display:inline-block;background:#1261A0;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px;">View proposal</a>
+                </p>
+                <p style="margin:0 0 14px;font-size:13px;color:#5B6B79;">You can read the proposal, download it as a PDF and accept or decline it online - no account is needed. This personal link works until {{ link_expires_at|date:"j M Y" }}. If the button does not work, copy this address into your browser:<br><span style="word-break:break-all;color:#1261A0;">{{ link }}</span></p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 32px;border-top:1px solid #E5EDF2;font-size:12px;line-height:1.5;color:#5B6B79;">
+                Please do not forward this link: anyone with it can view and respond to the proposal.{% if contact_email %} Questions? Write to {{ contact_email }}.{% endif %}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

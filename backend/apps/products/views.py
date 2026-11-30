@@ -4,7 +4,6 @@ from django.db.models import Count, Q
 from rest_framework import viewsets
 
 from apps.core.models import PublicationStatus
-from apps.core.permissions import AdminWriteEditorRead
 from apps.core.viewsets import CmsModelViewSet, PublicReadOnlyViewSet
 
 from .models import Product, ProductCategory, ProductUpdate
@@ -39,6 +38,7 @@ class PublicProductCategoryViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ProductAdminViewSet(CmsModelViewSet):
+    permission_resource = "products"
     queryset = Product.objects.select_related("category", "logo", "cover").prefetch_related(
         "related_products", "screenshots__media"
     )
@@ -50,15 +50,16 @@ class ProductAdminViewSet(CmsModelViewSet):
 
 
 class ProductCategoryAdminViewSet(CmsModelViewSet):
+    permission_resource = "product_categories"
     queryset = ProductCategory.objects.annotate(product_count=Count("products"))
     serializer_class = ProductCategorySerializer
-    permission_classes = [AdminWriteEditorRead]
     search_fields = ["name"]
     resource_name = "product-categories"
     has_publication = False
 
 
 class ProductUpdateAdminViewSet(CmsModelViewSet):
+    permission_resource = "products"
     queryset = ProductUpdate.objects.select_related("product")
     serializer_class = ProductUpdateAdminSerializer
     filterset_fields = ["status", "product"]

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { ApiError, api, ensureCsrf, onSessionLost } from '../lib/api'
 
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'EDITOR'
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'EDITOR' | 'SEO_TEAM' | 'SALES_TEAM' | 'CONTENT_TEAM' | 'SUPPORT_TEAM'
 
 export interface Me {
   id: number
@@ -11,8 +11,28 @@ export interface Me {
   first_name: string
   last_name: string
   role: Role
-  permissions: { publish: boolean; delete: boolean; submissions: boolean; settings: boolean; users: boolean }
+  role_label?: string
+  /** Effective permissions ("resource.action") enforced by the server; the UI only mirrors them. */
+  grants: string[]
+  /** Coarse legacy flags (derived from `grants` on the server). Prefer `can()`. */
+  permissions: { publish: boolean; delete: boolean; submissions: boolean; settings: boolean; users: boolean; seo_publish?: boolean; seo_admin?: boolean; clients?: boolean; crm?: boolean }
   last_login: string | null
+}
+
+/** A permission requirement: one code, or a list where any one is enough. */
+export type Need = string | readonly string[]
+
+/** The single place the UI decides what to offer. The server enforces the same rules. */
+export function can(user: Pick<Me, 'grants'> | null | undefined, need: Need | undefined): boolean {
+  if (!need) return true
+  const grants = user?.grants ?? []
+  return (typeof need === 'string' ? [need] : need).some((code) => grants.includes(code))
+}
+
+/** `const allowed = useCan(); allowed('leads.edit')` */
+export function useCan(): (need: Need | undefined) => boolean {
+  const { user } = useAuth()
+  return (need) => can(user, need)
 }
 
 interface AuthState {
@@ -92,4 +112,12 @@ export function useAuth(): AuthState {
   return ctx
 }
 
-export const roleLabel: Record<Role, string> = { SUPER_ADMIN: 'Super admin', ADMIN: 'Admin', EDITOR: 'Editor' }
+export const roleLabel: Record<Role, string> = {
+  SUPER_ADMIN: 'Super admin',
+  ADMIN: 'Admin',
+  EDITOR: 'Editor',
+  SEO_TEAM: 'SEO team',
+  SALES_TEAM: 'Sales team',
+  CONTENT_TEAM: 'Content team',
+  SUPPORT_TEAM: 'Support team',
+}

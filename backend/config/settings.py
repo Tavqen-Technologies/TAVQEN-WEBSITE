@@ -81,10 +81,16 @@ INSTALLED_APPS = [
     "apps.team",
     "apps.careers",
     "apps.inquiries",
+    "apps.seo",
+    "apps.client_portal",
+    "apps.crm",
+    "apps.proposals",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # CMS-managed 301/302/410 redirects, applied before the SPA or API.
+    "apps.seo.redirects.RedirectMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -180,6 +186,23 @@ FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o750
 MEDIA_MAX_IMAGE_BYTES = env_int("MEDIA_MAX_IMAGE_BYTES", 10 * 1024 * 1024)
 RESUME_MAX_BYTES = env_int("RESUME_MAX_BYTES", 5 * 1024 * 1024)
 
+# Client Portal. Files are stored under PRIVATE_MEDIA_ROOT/client_portal and only served
+# through authorised download endpoints. Keep the limits below nginx client_max_body_size (12m).
+CLIENT_PORTAL_URL = (env("CLIENT_PORTAL_URL", "") or SITE_URL).rstrip("/")
+CLIENT_INVITATION_EXPIRY_HOURS = env_int("CLIENT_INVITATION_EXPIRY_HOURS", 48)
+CLIENT_DOCUMENT_MAX_BYTES = env_int("CLIENT_DOCUMENT_MAX_BYTES", 10 * 1024 * 1024)
+CLIENT_ATTACHMENT_MAX_BYTES = env_int("CLIENT_ATTACHMENT_MAX_BYTES", 5 * 1024 * 1024)
+# Clients may reopen a resolved/closed support request for this many days.
+CLIENT_TICKET_REOPEN_DAYS = env_int("CLIENT_TICKET_REOPEN_DAYS", 30)
+# Default text prefilled on new invoices (bank details etc.). Shown to clients; never a gateway.
+CLIENT_DEFAULT_PAYMENT_INSTRUCTIONS = (env("CLIENT_DEFAULT_PAYMENT_INSTRUCTIONS", "") or "").replace("\\n", "\n")  # write line breaks as \n in .env
+# Days before the due date when invoice reminders are sent (manage.py client_portal_reminders).
+CLIENT_INVOICE_REMINDER_DAYS = env_int("CLIENT_INVOICE_REMINDER_DAYS", 3)
+
+# Lead management (CRM). Business time zone for CRM dates ("today", overdue follow-ups).
+# Timestamps stay stored in UTC; the site-wide TIME_ZONE above is not changed.
+CRM_TIME_ZONE = env("CRM_TIME_ZONE", "Asia/Kolkata")
+
 # ---------------------------------------------------------------------------
 # REST framework
 # ---------------------------------------------------------------------------
@@ -213,6 +236,15 @@ REST_FRAMEWORK = {
         "login": env("THROTTLE_LOGIN", "10/hour"),
         "password_reset": env("THROTTLE_PASSWORD_RESET", "5/hour"),
         "submissions": env("THROTTLE_SUBMISSIONS", "10/hour"),
+        # Client Portal (separate scopes from the CMS).
+        "client_login": env("THROTTLE_CLIENT_LOGIN", "10/hour"),
+        "client_invitation": env("THROTTLE_CLIENT_INVITATION", "20/hour"),
+        "client_password_reset": env("THROTTLE_CLIENT_PASSWORD_RESET", "5/hour"),
+        "client_invite_send": env("THROTTLE_CLIENT_INVITE_SEND", "30/hour"),
+        # Proposals: public client link (view/PDF), client responses & comments, staff sends.
+        "proposal_access": env("THROTTLE_PROPOSAL_ACCESS", "120/hour"),
+        "proposal_response": env("THROTTLE_PROPOSAL_RESPONSE", "20/hour"),
+        "proposal_send": env("THROTTLE_PROPOSAL_SEND", "60/hour"),
     },
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
@@ -229,6 +261,17 @@ SPECTACULAR_SETTINGS = {
         "PublicationStatusEnum": "apps.core.models.PublicationStatus",
         "InquiryStatusEnum": "apps.inquiries.models.ProjectInquiry.Status",
         "ApplicationStatusEnum": "apps.careers.models.JobApplication.Status",
+        # Lead management (CRM) and proposals.
+        "LeadStatusEnum": "apps.crm.models.LeadStatus",
+        "LeadSourceEnum": "apps.crm.models.LeadSource",
+        "LeadPriorityEnum": "apps.crm.models.LeadPriority",
+        "LeadActivityKindEnum": "apps.crm.models.LeadActivity.Kind",
+        "FollowUpStatusEnum": "apps.crm.models.FollowUp.Status",
+        "ProjectTypeEnum": "apps.inquiries.models.ProjectInquiry.ProjectType",
+        "ProposalStatusEnum": "apps.proposals.models.ProposalStatus",
+        "LineItemCategoryEnum": "apps.proposals.models.LineItemCategory",
+        "DiscountTypeEnum": "apps.proposals.models.DiscountType",
+        "ResponseDecisionEnum": "apps.proposals.models.ResponseDecision",
     },
 }
 

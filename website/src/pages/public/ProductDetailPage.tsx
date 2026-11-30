@@ -43,8 +43,7 @@ export default function ProductDetailPage() {
 
   return (
     <>
-      <Seo title={p.seo_title || p.name} description={p.seo_description || p.summary || p.tagline} image={p.cover?.url} type="article"
-        jsonLd={{ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: p.name, description: p.summary || p.tagline, operatingSystem: p.platforms.join(', ') || undefined, applicationCategory: p.category?.name }} />
+      <Seo title={p.seo_title || p.name} description={p.seo_description || p.summary || p.tagline} image={p.cover?.url} type="article" />
       <PreviewBanner status={p.status} />
 
       <section className="hero-pad hero-band relative overflow-hidden border-b border-line pb-12 md:pb-16">

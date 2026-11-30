@@ -8,7 +8,7 @@ import { ErrorState, Spinner } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { api } from '../../lib/api'
 import type { Paginated } from '../../lib/types'
-import { useAuth } from '../auth'
+import { can, useAuth } from '../auth'
 import { toFormValue, toPayloadValue } from '../fields'
 import { PAGE_FIELDS, SECTION_FIELDS } from '../resources'
 import { Card, PageHeader, StatusBadge, errorMessage, formatDate } from '../ui'
@@ -197,7 +197,7 @@ export function PageEditPage() {
     )
   if (page.isError || !page.data) return <ErrorState body={errorMessage(page.error)} onRetry={() => page.refetch()} />
   const status = String(page.data.status)
-  const locked = !user?.permissions.publish && status !== 'draft'
+  const locked = (!can(user, 'pages.publish') && status !== 'draft') || !can(user, 'pages.edit')
   const route = ROUTES[String(page.data.key)]
 
   return (
@@ -215,7 +215,7 @@ export function PageEditPage() {
             <a href={`${route}?preview=1`} target="_blank" rel="noopener" className="inline-flex h-9 items-center rounded-full border border-line bg-paper px-3.5 text-[0.8125rem] font-medium hover:border-ink/30">
               Preview
             </a>
-            {user?.permissions.publish &&
+            {can(user, 'pages.publish') &&
               (status === 'published' ? (
                 <Button size="sm" variant="secondary" onClick={() => workflow.mutate('unpublish')}>
                   Unpublish

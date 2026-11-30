@@ -13,7 +13,9 @@ test.describe.serial('CMS', () => {
 
   test('admin creates a product draft, which stays private, then publishes it', async ({ page, browser }) => {
     await login(page)
-    await page.getByRole('navigation', { name: 'CMS' }).getByRole('link', { name: 'Products', exact: true }).click()
+    const cms = page.getByRole('navigation', { name: 'CMS' })
+    await cms.getByRole('button', { name: 'Products' }).click() // categories start collapsed
+    await cms.getByRole('link', { name: 'Products', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Products' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Tavqen PDF' })).toBeVisible() // seeded draft candidate
 
@@ -86,8 +88,11 @@ test.describe.serial('CMS', () => {
   test('editor permissions are enforced in UI and API', async ({ page, request }) => {
     await login(page, EDITOR)
     const nav = page.getByRole('navigation', { name: 'CMS' })
+    await nav.getByRole('button', { name: 'Inbox & careers' }).click()
+    await nav.getByRole('button', { name: 'System' }).click()
+    await expect(nav.getByRole('link', { name: 'Job openings' })).toBeVisible() // category open, item hidden
     await expect(nav.getByRole('link', { name: 'Inquiries' })).toHaveCount(0)
-    await expect(nav.getByRole('link', { name: 'Administrators' })).toHaveCount(0)
+    await expect(nav.getByRole('link', { name: 'Staff & permissions' })).toHaveCount(0)
     await page.goto('/admin/inquiries')
     await expect(page.getByText(/don’t have access/)).toBeVisible()
 

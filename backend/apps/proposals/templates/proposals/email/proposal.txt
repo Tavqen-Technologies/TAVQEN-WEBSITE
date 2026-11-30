@@ -1,0 +1,14 @@
+Hello{% if client_name %} {{ client_name }}{% endif %},
+
+{{ site_name }} has shared proposal {{ number }} (version {{ version }}): {{ title }}.{% if valid_until %}
+It is valid until {{ valid_until|date:"j M Y" }}.{% endif %}
+{% if message %}
+{{ message }}
+{% endif %}
+View the proposal, download the PDF and accept or decline it online (no account needed):
+{{ link }}
+
+This personal link works until {{ link_expires_at|date:"j M Y" }}. Please do not forward it: anyone with it can view and respond to the proposal.{% if contact_email %}
+Questions? Write to {{ contact_email }}.{% endif %}
+
+- {{ site_name }}

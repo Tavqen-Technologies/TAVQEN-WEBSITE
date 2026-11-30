@@ -16,6 +16,7 @@ class PublicServiceViewSet(PublicReadOnlyViewSet):
 
 
 class ServiceAdminViewSet(CmsModelViewSet):
+    permission_resource = "services"
     queryset = Service.objects.select_related("image").prefetch_related("related_projects")
     serializer_class = ServiceAdminSerializer
     filterset_fields = ["status", "icon"]

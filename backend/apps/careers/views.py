@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.cms.models import SiteSettings
-from apps.core.permissions import IsAdminRole
+from apps.core.access import ResourcePermission
 from apps.core.throttles import SubmissionThrottle
 from apps.core.utils import client_ip, notify
 from apps.core.viewsets import CmsModelViewSet, PublicReadOnlyViewSet
@@ -85,6 +85,7 @@ def _notify_application(app: JobApplication) -> None:
 
 
 class JobOpeningAdminViewSet(CmsModelViewSet):
+    permission_resource = "careers"
     queryset = JobOpening.objects.annotate(application_count=Count("applications"))
     serializer_class = JobOpeningAdminSerializer
     filterset_fields = ["status", "employment_type", "workplace"]
@@ -97,11 +98,12 @@ class ApplicationAdminViewSet(
     mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Confidential: ADMIN / SUPER_ADMIN only."""
+    """Confidential: needs the applications.* permissions (administrators by default)."""
 
     queryset = JobApplication.objects.select_related("opening")
     serializer_class = JobApplicationAdminSerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [ResourcePermission]
+    permission_resource = "applications"
     filterset_fields = ["status", "opening"]
     search_fields = ["name", "email", "position"]
     ordering_fields = ["created_at", "status", "name"]

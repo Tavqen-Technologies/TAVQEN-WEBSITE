@@ -14,10 +14,12 @@ from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.careers.models import JobApplication, JobOpening
 from apps.core.models import PublicationStatus
-from apps.core.permissions import AdminWriteEditorRead, IsAdminRole, IsCmsUser, can_publish, is_cms_user
+from apps.core.access import ResourcePermission, can_view, has_perm
+from apps.core.permissions import IsCmsUser, is_cms_user
 from apps.core.viewsets import CmsModelViewSet, PublicReadOnlyViewSet
 from apps.inquiries.models import ProjectInquiry
 from apps.media_library.models import MediaAsset
+from apps.media_library.serializers import MediaPublicSerializer
 from apps.products.models import Product
 from apps.products.serializers import ProductListSerializer
 from apps.projects.models import Project
@@ -136,10 +138,18 @@ class PublicLegalViewSet(PublicReadOnlyViewSet):
 def seo_lookup(request):
     path = "/" + request.query_params.get("path", "/").strip().lstrip("/")
     path = path.rstrip("/") or "/"
-    override = SEOSettings.objects.filter(path=path).select_related("og_image").first()
-    if not override:
+    override = SEOSettings.objects.filter(path=path).first()
+    # Only the published snapshot is public; drafts, notes and keywords never are.
+    if not override or not override.live:
         return Response({})
-    return Response(SEOSettingsSerializer(override, context={"request": request}).data)
+    live = override.live
+    og = MediaAsset.objects.filter(pk=live.get("og_image_id")).first() if live.get("og_image_id") else None
+    return Response({
+        "id": override.pk, "path": override.path, "title": live.get("title", ""), "description": live.get("description", ""),
+        "canonical_url": live.get("canonical_url", ""), "noindex": bool(live.get("noindex")),
+        "og_image": MediaPublicSerializer(og, context={"request": request}).data if og else None,
+        "created_at": override.created_at, "updated_at": override.updated_at,
+    })
 
 
 @extend_schema(responses=inline_serializer("Health", {"status": serializers.CharField(), "database": serializers.CharField()}))
@@ -164,7 +174,9 @@ def health(request):
 
 
 class SiteSettingsAdminView(APIView):
-    permission_classes = [AdminWriteEditorRead]
+    permission_classes = [ResourcePermission]
+    permission_resource = "site_settings"
+    permission_actions = {"PATCH": "manage_settings", "PUT": "manage_settings"}
     serializer_class = SiteSettingsSerializer
 
     def get(self, request):
@@ -182,9 +194,9 @@ class SiteSettingsAdminView(APIView):
 
 
 class NavigationAdminViewSet(CmsModelViewSet):
+    permission_resource = "navigation"
     queryset = NavigationItem.objects.all()
     serializer_class = NavigationItemSerializer
-    permission_classes = [AdminWriteEditorRead]
     filterset_fields = ["location", "is_active"]
     search_fields = ["label", "url"]
     resource_name = "navigation"
@@ -192,20 +204,18 @@ class NavigationAdminViewSet(CmsModelViewSet):
 
 
 class PageAdminViewSet(CmsModelViewSet):
+    permission_resource = "pages"
     queryset = PageContent.objects.select_related("og_image").prefetch_related("sections")
     serializer_class = PageContentAdminSerializer
     filterset_fields = ["status", "key"]
     search_fields = ["title", "hero_title"]
     resource_name = "pages"
-
-    def get_permissions(self):
-        # Page records are fixed (one per public route): only admins may create/delete them.
-        if self.action in {"create", "destroy"}:
-            return [IsAdminRole()]
-        return super().get_permissions()
+    # Page records are fixed (one per public route): creating or deleting one needs
+    # pages.create / pages.delete (administrators by default).
 
 
 class PageSectionAdminViewSet(CmsModelViewSet):
+    permission_resource = "pages"
     queryset = PageSection.objects.select_related("page", "image").prefetch_related("product_links")
     serializer_class = PageSectionAdminSerializer
     # Note: "page" is reserved for pagination, so filter by page__key.
@@ -213,10 +223,12 @@ class PageSectionAdminViewSet(CmsModelViewSet):
     search_fields = ["key", "title"]
     resource_name = "page-sections"
     has_publication = False
+    # Adding a section is an edit of its page; removing one needs pages.delete.
+    permission_actions = {**CmsModelViewSet.permission_actions, "create": "edit"}
 
     def _guard_page(self, serializer):
         page = serializer.validated_data.get("page") or getattr(serializer.instance, "page", None)
-        if page is not None and page.status != PublicationStatus.DRAFT and not can_publish(self.request.user):
+        if page is not None and page.status != PublicationStatus.DRAFT and not self.can_publish():
             from rest_framework.exceptions import PermissionDenied
 
             raise PermissionDenied("Editors can only edit sections of draft pages.")
@@ -231,6 +243,7 @@ class PageSectionAdminViewSet(CmsModelViewSet):
 
 
 class FAQAdminViewSet(CmsModelViewSet):
+    permission_resource = "faqs"
     queryset = FAQ.objects.all()
     serializer_class = FAQAdminSerializer
     filterset_fields = ["status", "category"]
@@ -240,27 +253,51 @@ class FAQAdminViewSet(CmsModelViewSet):
 
 
 class LegalAdminViewSet(CmsModelViewSet):
+    permission_resource = "legal"
     queryset = LegalPage.objects.all()
     serializer_class = LegalAdminSerializer
-    permission_classes = [AdminWriteEditorRead]
     filterset_fields = ["status"]
     search_fields = ["title", "body"]
     resource_name = "legal"
 
 
 class SEOAdminViewSet(CmsModelViewSet):
+    """Legacy path-override endpoint (kept for API compatibility). Writes are
+    admin-only and take effect immediately, as before: they publish the record.
+    The SEO workspace (/admin/seo/pages/) adds the review workflow."""
+
+    permission_resource = "seo"
     queryset = SEOSettings.objects.select_related("og_image")
     serializer_class = SEOSettingsSerializer
-    permission_classes = [AdminWriteEditorRead]
     search_fields = ["path", "title"]
-    resource_name = "seo"
+    resource_name = "seo-page"
     has_publication = False
+    # Writes publish immediately, so they need seo.publish (as the SEO workspace does).
+    permission_actions = {"create": "publish", "update": "publish", "partial_update": "publish", "destroy": "publish"}
+
+    def _publish_snapshot(self, obj):
+        from django.utils import timezone
+
+        obj.live = obj.snapshot()
+        obj.workflow_status = SEOSettings.Workflow.PUBLISHED
+        obj.published_by = obj.updated_by = self.request.user
+        obj.published_at = timezone.now()
+        obj.save()
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        self._publish_snapshot(serializer.instance)
+
+    def perform_update(self, serializer):
+        super().perform_update(serializer)
+        self._publish_snapshot(serializer.instance)
 
 
 class AuditLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [ResourcePermission]
+    permission_resource = "audit_log"
     filterset_fields = ["action", "resource"]
     search_fields = ["actor_email", "object_repr", "resource"]
 
@@ -283,32 +320,36 @@ class DashboardView(APIView):
 
     @extend_schema(responses=inline_serializer("Dashboard", {"counts": serializers.DictField()}))
     def get(self, request):
+        user = request.user
+        # Each figure is included only for users who may view that resource.
+        sources = [
+            ("products", "products", Product, True), ("projects", "projects", Project, True),
+            ("services", "services", Service, True), ("team", "team", TeamMember, True),
+            ("careers", "careers", JobOpening, True), ("faqs", "faqs", FAQ, True),
+            ("media", "media", MediaAsset, False),
+        ]
         data = {
-            "counts": {
-                "products": _counts(Product),
-                "projects": _counts(Project),
-                "services": _counts(Service),
-                "team": _counts(TeamMember),
-                "careers": _counts(JobOpening),
-                "faqs": _counts(FAQ),
-                "media": _counts(MediaAsset, publishable=False),
-            },
+            "counts": {key: _counts(model, publishable) for key, resource, model, publishable in sources if can_view(user, resource)},
             "recent_activity": [],
-            "can_view_submissions": can_publish(request.user),
+            "can_view_submissions": has_perm(user, "inquiries.view"),
         }
-        if can_publish(request.user):
+        if has_perm(user, "inquiries.view"):
             data["counts"]["inquiries"] = {
                 "total": ProjectInquiry.objects.count(),
                 "new": ProjectInquiry.objects.filter(status=ProjectInquiry.Status.NEW).count(),
-            }
-            data["counts"]["applications"] = {
-                "total": JobApplication.objects.count(),
-                "new": JobApplication.objects.filter(status=JobApplication.Status.NEW).count(),
             }
             data["recent_inquiries"] = [
                 {"id": i.id, "name": i.name, "type": i.get_inquiry_type_display(), "status": i.status, "created_at": i.created_at}
                 for i in ProjectInquiry.objects.order_by("-created_at")[:5]
             ]
+        if has_perm(user, "applications.view"):
+            data["counts"]["applications"] = {
+                "total": JobApplication.objects.count(),
+                "new": JobApplication.objects.filter(status=JobApplication.Status.NEW).count(),
+            }
         activity = AuditLog.objects.exclude(action__in=[AuditLog.Action.LOGIN, AuditLog.Action.LOGOUT, AuditLog.Action.LOGIN_FAILED])
+        if not has_perm(user, "audit_log.view"):
+            # The audit log covers confidential areas (clients, sales, staff); others see their own work.
+            activity = activity.filter(actor=user)
         data["recent_activity"] = AuditLogSerializer(activity[:10], many=True).data
         return Response(data)

@@ -5,11 +5,15 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts import views as accounts
 from apps.careers import views as careers
+from apps.client_portal.urls import client_urlpatterns, staff_urlpatterns
 from apps.cms import views as cms
 from apps.inquiries import views as inquiries
 from apps.media_library import views as media
+from apps.proposals.urls import public_urlpatterns as proposal_public_urlpatterns
+from apps.proposals.urls import staff_urlpatterns as proposal_staff_urlpatterns
 from apps.products import views as products
 from apps.projects import views as projects
+from apps.seo import views as seo
 from apps.services import views as services
 from apps.team import views as team
 
@@ -56,6 +60,7 @@ urlpatterns = [
     path("navigation/", cms.navigation, name="navigation"),
     path("pages/<slug:key>/", cms.page_detail, name="page-detail"),
     path("seo/", cms.seo_lookup, name="seo-lookup"),
+    path("seo/resolve/", seo.public_resolve, name="seo-resolve"),
     path("auth/csrf/", accounts.CsrfView.as_view(), name="auth-csrf"),
     path("auth/login/", accounts.LoginView.as_view(), name="auth-login"),
     path("auth/logout/", accounts.LogoutView.as_view(), name="auth-logout"),
@@ -65,6 +70,15 @@ urlpatterns = [
     path("auth/password/reset/confirm/", accounts.PasswordResetConfirmView.as_view(), name="auth-password-reset-confirm"),
     path("admin/dashboard/", cms.DashboardView.as_view(), name="admin-dashboard"),
     path("admin/settings/", cms.SiteSettingsAdminView.as_view(), name="admin-settings"),
+    # SEO workspace (before the generic admin router so its paths are not read as ids).
+    path("admin/seo/", include("apps.seo.urls")),
+    # Client Portal: staff Client Management and the client-facing API.
+    path("admin/clients/", include(staff_urlpatterns)),
+    path("client/", include(client_urlpatterns)),
+    # Lead management (CRM) and proposals: staff APIs, plus token-based public proposal access.
+    path("admin/crm/", include("apps.crm.urls")),
+    path("admin/proposals/", include(proposal_staff_urlpatterns)),
+    path("proposal-access/", include(proposal_public_urlpatterns)),
     path("admin/", include(admin.urls)),
     path("", include(public.urls)),
 ]

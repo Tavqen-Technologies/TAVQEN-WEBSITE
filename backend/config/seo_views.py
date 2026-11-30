@@ -1,6 +1,11 @@
-"""Server-rendered SEO surfaces: robots.txt, sitemap.xml and index.html
-with per-route <title>/<meta> tags so crawlers and social previews see real
-metadata without executing JavaScript."""
+"""Server-rendered SEO surfaces: robots.txt, sitemap.xml and index.html with
+per-route metadata, so crawlers and social previews see real tags without
+executing JavaScript.
+
+All values come from apps.seo.engine (the same code the CMS previews and the
+React app's /api/v1/seo/resolve/ use), so the HTML, the CMS and the client
+never disagree.
+"""
 
 from __future__ import annotations
 
@@ -13,111 +18,36 @@ from django.http import Http404, HttpResponse
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_GET
 
-from apps.careers.models import JobOpening
-from apps.cms.models import LegalPage, PageContent, SEOSettings, SiteSettings
-from apps.core.models import PublicationStatus
-from apps.products.models import Product
-from apps.projects.models import Project
+from apps.core.permissions import is_cms_user
+from apps.seo import engine, robots
+from apps.seo.models import SEOGlobalSettings
+from apps.seo.views import resolve_public
 
-ROUTE_PAGE_KEYS = {
-    "/": "home",
-    "/what-we-build": "what-we-build",
-    "/products": "products",
-    "/projects": "projects",
-    "/about": "about",
-    "/careers": "careers",
-    "/contact": "contact",
-}
+ROUTE_PAGE_KEYS = engine.ROUTE_PAGE_KEYS  # kept for backwards compatibility
 
 
 @require_GET
-@cache_control(max_age=3600, public=True)
+@cache_control(max_age=900, public=True)
 def robots_txt(request):
-    lines = [
-        "User-agent: *",
-        "Disallow: /admin/",
-        "Disallow: /api/",
-        "Disallow: /django-admin/",
-        f"Sitemap: {settings.SITE_URL}/sitemap.xml",
-    ]
-    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
+    base = SEOGlobalSettings.load().base_url
+    return HttpResponse(robots.served_robots(base), content_type="text/plain; charset=utf-8")
 
 
 @require_GET
-@cache_control(max_age=3600, public=True)
+@cache_control(max_age=900, public=True)
 def sitemap_xml(request):
-    noindex = set(SEOSettings.objects.filter(noindex=True).values_list("path", flat=True))
-    entries: list[tuple[str, object]] = []
-    pages = {p.key: p for p in PageContent.objects.filter(status=PublicationStatus.PUBLISHED)}
-    for route, key in ROUTE_PAGE_KEYS.items():
-        if key in pages:
-            entries.append((route, pages[key].updated_at))
-    for prefix, model in (("/products/", Product), ("/projects/", Project), ("/careers/", JobOpening), ("/legal/", LegalPage)):
-        for slug, updated in model.objects.published().values_list("slug", "updated_at"):
-            entries.append((f"{prefix}{slug}", updated))
+    included, _excluded = engine.sitemap_entries()
     body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    for route, updated in entries:
-        if route in noindex:
-            continue
-        body.append(
-            f"  <url><loc>{html.escape(settings.SITE_URL + route)}</loc>"
-            f"<lastmod>{updated.date().isoformat()}</lastmod></url>"
-        )
+    for row in included:
+        lastmod = f"<lastmod>{row['lastmod']}</lastmod>" if row["lastmod"] else ""
+        body.append(f"  <url><loc>{html.escape(row['loc'])}</loc>{lastmod}</url>")
     body.append("</urlset>")
-    return HttpResponse("\n".join(body), content_type="application/xml")
+    return HttpResponse("\n".join(body), content_type="application/xml; charset=utf-8")
 
 
-def resolve_meta(path: str) -> dict:
-    site = SiteSettings.load()
-    path = "/" + path.strip("/")
-    path = path.rstrip("/") or "/"
-    meta = {
-        "title": site.default_seo_title or site.site_name,
-        "description": site.default_seo_description or site.description or site.tagline,
-        "image": site.default_og_image.file.url if site.default_og_image_id else "",
-        "noindex": path.startswith("/admin"),
-        "type": "website",
-    }
-
-    def apply(title="", description="", image=None):
-        if title:
-            meta["title"] = f"{title} | {site.site_name}" if site.site_name not in title else title
-        if description:
-            meta["description"] = description
-        if image:
-            meta["image"] = image.file.url
-
-    key = ROUTE_PAGE_KEYS.get(path)
-    if key:
-        page = PageContent.objects.filter(key=key, status=PublicationStatus.PUBLISHED).select_related("og_image").first()
-        if page:
-            title = page.seo_title or (page.title if key != "home" else "")
-            apply(title, page.seo_description or page.hero_subtitle, page.og_image)
-    else:
-        m = re.match(r"^/(products|projects|careers|legal)/([\w-]+)$", path)
-        if m:
-            section, slug = m.groups()
-            model = {"products": Product, "projects": Project, "careers": JobOpening, "legal": LegalPage}[section]
-            obj = model.objects.published().filter(slug=slug).first()
-            if obj is not None:
-                name = getattr(obj, "name", None) or obj.title
-                desc = getattr(obj, "seo_description", "") or getattr(obj, "summary", "") or getattr(obj, "tagline", "")
-                cover = getattr(obj, "cover", None)
-                apply(getattr(obj, "seo_title", "") or name, desc, cover)
-                meta["type"] = "article"
-
-    override = SEOSettings.objects.filter(path=path).select_related("og_image").first()
-    if override:
-        apply(override.title, override.description, override.og_image)
-        meta["noindex"] = meta["noindex"] or override.noindex
-        if override.canonical_url:
-            meta["canonical"] = override.canonical_url
-    meta.setdefault("canonical", settings.SITE_URL + (path if path != "/" else "/"))
-    if meta["image"] and meta["image"].startswith("/"):
-        meta["image"] = settings.SITE_URL + meta["image"]
-    meta["site_name"] = site.site_name
-    meta["verification"] = site.google_site_verification
-    return meta
+def resolve_meta(path: str, preview: bool = False) -> dict:
+    """Metadata for a path (live SEO only). See apps.seo.views.resolve_public."""
+    return resolve_public(path, preview=preview)
 
 
 @lru_cache(maxsize=1)
@@ -125,38 +55,84 @@ def _index_template(mtime: float) -> str:
     return (settings.FRONTEND_DIST / "index.html").read_text(encoding="utf-8")
 
 
-def render_index(path: str) -> str:
+GA_ID = re.compile(r"^G-[A-Z0-9]{4,15}$")
+
+
+def head_tags(meta: dict) -> list[str]:
+    e = lambda v: html.escape(str(v or ""), quote=True)  # noqa: E731
+    og, tw = meta["og"], meta["twitter"]
+    # data-seo="server" lets the React app replace these tags instead of duplicating them.
+    a = 'data-seo="server"'
+    tags = [
+        f"<title {a}>{e(meta['title'])}</title>",
+        f'<meta {a} name="description" content="{e(meta["description"])}" />',
+        # A "not found" response has no canonical address.
+        *([f'<link {a} rel="canonical" href="{e(meta["canonical"])}" />'] if meta.get("status") != 404 else []),
+        f'<meta {a} name="robots" content="{e(meta["robots"])}" />',
+        f'<meta {a} property="og:title" content="{e(og["title"])}" />',
+        f'<meta {a} property="og:description" content="{e(og["description"])}" />',
+        f'<meta {a} property="og:type" content="{e(og["type"])}" />',
+        f'<meta {a} property="og:url" content="{e(og["url"])}" />',
+        f'<meta {a} property="og:site_name" content="{e(og["site_name"])}" />',
+    ]
+    if og["image"]:
+        tags.append(f'<meta {a} property="og:image" content="{e(og["image"])}" />')
+        if og.get("image_alt"):
+            tags.append(f'<meta {a} property="og:image:alt" content="{e(og["image_alt"])}" />')
+    tags += [
+        f'<meta {a} name="twitter:card" content="{e(tw["card"])}" />',
+        f'<meta {a} name="twitter:title" content="{e(tw["title"])}" />',
+        f'<meta {a} name="twitter:description" content="{e(tw["description"])}" />',
+    ]
+    if tw["image"]:
+        tags.append(f'<meta {a} name="twitter:image" content="{e(tw["image"])}" />')
+    if tw.get("site"):
+        tags.append(f'<meta {a} name="twitter:site" content="{e(tw["site"])}" />')
+    verification = meta.get("verification") or {}
+    if verification.get("google"):
+        tags.append(f'<meta name="google-site-verification" content="{e(verification["google"])}" />')
+    if verification.get("bing"):
+        tags.append(f'<meta name="msvalidate.01" content="{e(verification["bing"])}" />')
+    for block in meta.get("json_ld", []):
+        tags.append(f'<script {a} type="application/ld+json">{engine.json_ld_script(block)}</script>')
+    ga = meta.get("google_analytics_id") or ""
+    if ga and GA_ID.match(ga) and not meta["noindex"]:
+        # Only a validated measurement ID is interpolated; no free-form script is accepted.
+        tags.append(f'<script async src="https://www.googletagmanager.com/gtag/js?id={ga}"></script>')
+        tags.append(
+            "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}"
+            f"gtag('js',new Date());gtag('config','{ga}');</script>"
+        )
+    return tags
+
+
+def _render(path: str, status_override: int | None = None, preview: bool = False) -> tuple[str, int]:
     index = settings.FRONTEND_DIST / "index.html"
     if not index.exists():
         raise Http404("Frontend build not found. Run `npm run build` in website/.")
     template = _index_template(index.stat().st_mtime)
-    meta = resolve_meta(path)
-    e = lambda v: html.escape(str(v or ""), quote=True)  # noqa: E731
-    tags = [
-        f"<title>{e(meta['title'])}</title>",
-        f'<meta name="description" content="{e(meta["description"])}" />',
-        f'<link rel="canonical" href="{e(meta["canonical"])}" />',
-        f'<meta property="og:title" content="{e(meta["title"])}" />',
-        f'<meta property="og:description" content="{e(meta["description"])}" />',
-        f'<meta property="og:type" content="{e(meta["type"])}" />',
-        f'<meta property="og:url" content="{e(meta["canonical"])}" />',
-        f'<meta property="og:site_name" content="{e(meta["site_name"])}" />',
-        '<meta name="twitter:card" content="summary_large_image" />',
-    ]
-    if meta["image"]:
-        tags.append(f'<meta property="og:image" content="{e(meta["image"])}" />')
-    if meta["noindex"]:
-        tags.append('<meta name="robots" content="noindex, nofollow" />')
-    if meta["verification"]:
-        tags.append(f'<meta name="google-site-verification" content="{e(meta["verification"])}" />')
-    block = "\n    ".join(tags)
-    # Replace the default <title> and the marked default meta block.
-    template = re.sub(r"<!--seo:start-->.*?<!--seo:end-->", block, template, flags=re.S)
-    return template
+    meta = resolve_public(path, preview=preview)
+    if status_override == 410:
+        meta["title"] = f"Page removed | {meta['site_name']}"
+        meta["noindex"] = True
+        meta["robots"] = "noindex, nofollow"
+        meta["json_ld"] = []
+    block = "\n    ".join(head_tags(meta))
+    return re.sub(r"<!--seo:start-->.*?<!--seo:end-->", lambda _m: block, template, flags=re.S), meta["status"]
+
+
+def render_index(path: str, status_override: int | None = None, preview: bool = False) -> str:
+    return _render(path, status_override, preview)[0]
 
 
 @require_GET
 def spa_index(request, path: str = ""):
-    response = HttpResponse(render_index("/" + path), content_type="text/html; charset=utf-8")
+    full = "/" + path
+    # Draft previews are only resolved for signed-in CMS users.
+    preview = request.GET.get("preview") in {"1", "true"} and is_cms_user(request.user)
+    # Unknown addresses and unpublished records render the app's "not found"
+    # screen with a real 404 status, so they are never indexed as soft 404s.
+    body, status_code = _render(full, preview=preview)
+    response = HttpResponse(body, status=status_code, content_type="text/html; charset=utf-8")
     response["Cache-Control"] = "no-cache"
     return response

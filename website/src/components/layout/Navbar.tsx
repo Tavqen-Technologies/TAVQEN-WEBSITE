@@ -48,7 +48,10 @@ function NavAnchor({ item, className, onClick, children }: { item: NavItem; clas
 export function Navbar() {
   const { data: nav } = useNavigation()
   const { data: site } = useSiteSettings()
-  const items = (nav?.header?.length ? nav.header : DEFAULT_NAV).filter((i) => i.url !== '/')
+  const allItems = nav?.header?.length ? nav.header : DEFAULT_NAV
+  // On desktop the logo is the way home; the mobile menu lists Home explicitly.
+  const items = allItems.filter((i) => i.url !== '/')
+  const homeItem = allItems.find((i) => i.url === '/') ?? DEFAULT_NAV[0]
   const [scrolled, setScrolled] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [menuRequested, setOpen] = useState(false)
@@ -80,6 +83,8 @@ export function Navbar() {
     if (!open) return
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    // Move focus into the menu so keyboard and screen-reader users land on the links.
+    const focusTimer = window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>('a')?.focus(), 30)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false)
@@ -100,6 +105,7 @@ export function Navbar() {
     }
     document.addEventListener('keydown', onKey)
     return () => {
+      window.clearTimeout(focusTimer)
       document.body.style.overflow = overflow
       document.removeEventListener('keydown', onKey)
     }
@@ -110,6 +116,7 @@ export function Navbar() {
   const ctaLabel = contact?.label === 'Contact' || !contact ? 'Contact us' : contact.label
 
   return (
+    <>
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-transform duration-500 ease-[var(--ease-out-expo)] ${hidden && !open ? '-translate-y-full' : 'translate-y-0'}`}
     >
@@ -174,51 +181,57 @@ export function Navbar() {
           </div>
         </nav>
       </div>
+    </header>
 
+      {/*
+        The drawer is rendered OUTSIDE <header> on purpose. The header carries a
+        `translate` (it slides away on scroll), and any transform makes an element
+        the containing block for its `position: fixed` descendants. Inside the
+        header, `top-[4.5rem] bottom-0` was measured against the 72px-tall header,
+        so the drawer collapsed to zero height and no links were visible on mobile.
+      */}
       <AnimatePresence>
         {open && (
           <motion.div
             id="mobile-menu"
             ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Site menu"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="fixed inset-x-0 top-[4.5rem] bottom-0 overflow-y-auto bg-canvas min-[68rem]:hidden"
+            transition={{ duration: 0.2 }}
+            className="fixed inset-x-0 top-[4.5rem] bottom-0 z-40 overflow-x-hidden overflow-y-auto overscroll-contain border-t border-line bg-canvas min-[68rem]:hidden"
           >
-            <div className="container-page relative flex min-h-full flex-col pt-8 pb-10">
-              <p className="eyebrow mb-4">Menu</p>
+            <div className="container-page relative flex min-h-full flex-col pt-6 pb-10">
+              <p className="eyebrow mb-3">Menu</p>
               <ul className="flex flex-col">
-                {[...links, ...(contact ? [contact] : [])].map((item, i) => (
-                  <motion.li
-                    key={item.id}
-                    initial={{ opacity: 0, x: -12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.03 * i + 0.04, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="border-b border-line"
-                  >
+                {[homeItem, ...links, ...(contact ? [contact] : [])].map((item) => (
+                  <li key={item.id} className="border-b border-line">
                     <NavAnchor
                       item={item}
                       onClick={() => setOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center justify-between gap-4 py-4 font-display text-[1.375rem] font-semibold tracking-tight ${isActive ? 'text-accent' : 'text-ink'}`
+                        `flex min-h-14 items-center justify-between gap-4 py-3 font-display text-[1.25rem] font-semibold tracking-tight transition-colors ${isActive ? 'text-accent' : 'text-ink hover:text-accent'}`
                       }
                     >
                       {({ isActive }) => (
                         <>
-                          <span className="flex items-center gap-3">
-                            <span className={`h-5 w-[3px] rounded-full ${isActive ? 'bg-highlight' : 'bg-line-strong'}`} aria-hidden="true" />
-                            {item.label}
+                          <span className="flex min-w-0 items-center gap-3">
+                            <span className={`h-5 w-[3px] shrink-0 rounded-full ${isActive ? 'bg-highlight' : 'bg-line-strong'}`} aria-hidden="true" />
+                            <span className="truncate">{item.label}</span>
+                            {isActive && <span className="sr-only">(current page)</span>}
                           </span>
-                          <Icon name="arrowRight" size={18} className="text-ink-3" />
+                          <Icon name="arrowRight" size={18} className="shrink-0 text-ink-3" />
                         </>
                       )}
                     </NavAnchor>
-                  </motion.li>
+                  </li>
                 ))}
               </ul>
               <div className="mt-auto pt-10">
-                <LinkButton to="/contact" size="lg" icon="arrowRight" className="w-full">
+                <LinkButton to={contact?.url ?? '/contact'} size="lg" icon="arrowRight" className="w-full" onClick={() => setOpen(false)}>
                   Start a project
                 </LinkButton>
                 {site?.contact_email && (
@@ -231,6 +244,6 @@ export function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
-    </header>
+    </>
   )
 }

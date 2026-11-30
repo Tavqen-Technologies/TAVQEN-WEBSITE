@@ -5,12 +5,16 @@ from .models import ProjectInquiry
 
 class InquiryCreateSerializer(serializers.ModelSerializer):
     website = serializers.CharField(required=False, allow_blank=True, write_only=True)  # honeypot
+    # Optional CRM hint ("product" / "service"). Not stored on the inquiry; unknown
+    # values are ignored (the lead source falls back to the website contact form)
+    # so a bad value can never cause a genuine inquiry to be rejected.
+    source_context = serializers.CharField(required=False, allow_blank=True, write_only=True, trim_whitespace=True)
 
     class Meta:
         model = ProjectInquiry
         fields = [
             "inquiry_type", "name", "email", "phone", "company", "project_type", "description",
-            "budget_range", "timeline", "reference_url", "preferred_contact", "website",
+            "budget_range", "timeline", "reference_url", "preferred_contact", "website", "source_context",
         ]
         extra_kwargs = {
             "name": {"min_length": 2},

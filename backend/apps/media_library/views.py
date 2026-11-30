@@ -12,6 +12,7 @@ from .serializers import MediaAdminSerializer
 
 
 class MediaAdminViewSet(CmsModelViewSet):
+    permission_resource = "media"
     queryset = MediaAsset.objects.all()
     serializer_class = MediaAdminSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]

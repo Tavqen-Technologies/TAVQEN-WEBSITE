@@ -179,24 +179,104 @@ class LegalPage(SluggedMixin, PublishableModel, SeoFieldsMixin):
 
 
 class SEOSettings(TimeStampedModel):
-    """Per-route SEO overrides (e.g. /products/tavqen-pdf)."""
+    """
+    Page-level SEO for one public path (e.g. /products/tavqen-pdf).
+
+    The editable fields are the *working copy*. What the public site uses is
+    ``live`` - a snapshot taken when an administrator publishes the SEO
+    change - so drafts and changes awaiting review never reach crawlers.
+    """
+
+    class Workflow(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        NEEDS_REVIEW = "needs_review", "Needs review"
+        APPROVED = "approved", "Approved"
+        PUBLISHED = "published", "Published"
+
+    class ImagePreview(models.TextChoices):
+        DEFAULT = "", "Default"
+        NONE = "none", "None"
+        STANDARD = "standard", "Standard"
+        LARGE = "large", "Large"
+
+    class OgType(models.TextChoices):
+        DEFAULT = "", "Default"
+        WEBSITE = "website", "website"
+        ARTICLE = "article", "article"
+
+    class TwitterCard(models.TextChoices):
+        DEFAULT = "", "Default"
+        SUMMARY = "summary", "Summary"
+        LARGE = "summary_large_image", "Summary with large image"
 
     path = models.CharField(max_length=300, unique=True, help_text="Path beginning with /")
-    title = models.CharField(max_length=70, blank=True)
-    description = models.CharField(max_length=180, blank=True)
+    # Search appearance (no hard display limits: guidance is shown in the editor).
+    title = models.CharField(max_length=200, blank=True)
+    description = models.CharField(max_length=400, blank=True)
     canonical_url = models.URLField(blank=True)
     og_image = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Editorial planning only - never rendered as a meta keywords tag.
+    focus_keyword = models.CharField(max_length=120, blank=True)
+    secondary_keywords = models.JSONField(default=list, blank=True)
+    notes = models.TextField(blank=True)
+    # Indexing directives.
     noindex = models.BooleanField(default=False)
+    nofollow = models.BooleanField(default=False)
+    max_snippet = models.IntegerField(null=True, blank=True, help_text="-1 = no limit, 0 = no snippet")
+    max_image_preview = models.CharField(max_length=10, choices=ImagePreview.choices, default="", blank=True)
+    max_video_preview = models.IntegerField(null=True, blank=True, help_text="Seconds; -1 = no limit")
+    # Social sharing.
+    og_title = models.CharField(max_length=200, blank=True)
+    og_description = models.CharField(max_length=400, blank=True)
+    og_type = models.CharField(max_length=10, choices=OgType.choices, default="", blank=True)
+    twitter_card = models.CharField(max_length=20, choices=TwitterCard.choices, default="", blank=True)
+    twitter_title = models.CharField(max_length=200, blank=True)
+    twitter_description = models.CharField(max_length=400, blank=True)
+    twitter_image = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Validated JSON-LD added to (or replacing same-type) generated schema.
+    custom_json_ld = models.JSONField(null=True, blank=True)
+    # Workflow.
+    workflow_status = models.CharField(max_length=14, choices=Workflow.choices, default=Workflow.DRAFT, db_index=True)
+    live = models.JSONField(default=dict, blank=True)
+    assigned_to = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="seo_assignments"
+    )
+    created_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    updated_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    # Fields copied into ``live`` on publish.
+    SNAPSHOT_FIELDS = (
+        "title", "description", "canonical_url", "og_image_id", "noindex", "nofollow", "max_snippet",
+        "max_image_preview", "max_video_preview", "og_title", "og_description", "og_type", "twitter_card",
+        "twitter_title", "twitter_description", "twitter_image_id", "custom_json_ld",
+    )
 
     class Meta:
         ordering = ["path"]
-        verbose_name = "SEO override"
-        verbose_name_plural = "SEO overrides"
+        verbose_name = "Page SEO"
+        verbose_name_plural = "Page SEO"
 
     def __str__(self) -> str:
         return self.path
 
+    @staticmethod
+    def normalize_path(value: str) -> str:
+        p = "/" + (value or "").strip().split("?")[0].split("#")[0].lstrip("/")
+        return p.rstrip("/") or "/"
+
     def save(self, *args, **kwargs):
-        p = "/" + (self.path or "").strip().lstrip("/")
-        self.path = p.rstrip("/") or "/"
+        self.path = self.normalize_path(self.path)
         super().save(*args, **kwargs)
+
+    def snapshot(self) -> dict:
+        return {f: getattr(self, f) for f in self.SNAPSHOT_FIELDS}
+
+    def working_differs_from_live(self) -> bool:
+        if not self.live:
+            return True
+        return any(self.live.get(f) != getattr(self, f) for f in self.SNAPSHOT_FIELDS)

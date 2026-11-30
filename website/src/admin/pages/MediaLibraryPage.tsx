@@ -10,7 +10,7 @@ import { useToast } from '../../components/ui/Toast'
 import { useDebounced } from '../../lib/hooks'
 import { api, request } from '../../lib/api'
 import type { Media, Paginated } from '../../lib/types'
-import { useAuth } from '../auth'
+import { can, useAuth } from '../auth'
 import { FieldShell, inputCls } from '../fields'
 import { PageHeader, errorMessage, formatDate } from '../ui'
 
@@ -81,7 +81,7 @@ function AssetEditor({ asset, onClose }: { asset: Asset; onClose: () => void }) 
       size="lg"
       footer={
         <>
-          {user?.permissions.delete && (
+          {can(user, 'media.delete') && (
             <Button variant="danger" size="sm" className="mr-auto" onClick={() => setConfirm(true)}>
               Delete
             </Button>

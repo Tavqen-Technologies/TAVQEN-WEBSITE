@@ -61,14 +61,25 @@ export interface ResourceDef {
   previewPath?: (row: Record<string, unknown>) => string | null
   description?: string
   canCreate?: boolean
-  adminOnlyWrite?: boolean
+}
+
+/** Backend permission resource of each screen (backend/apps/core/access.py RESOURCES). */
+const PERMISSION_RESOURCE: Record<string, string> = {
+  products: 'products', 'product-updates': 'products', 'product-categories': 'product_categories',
+  projects: 'projects', 'case-studies': 'projects', 'project-categories': 'project_categories',
+  services: 'services', team: 'team', careers: 'careers', faqs: 'faqs', legal: 'legal', navigation: 'navigation',
+}
+
+/** `perm(def, 'edit')` -> "services.edit" */
+export function perm(def: Pick<ResourceDef, 'key'>, action: 'view' | 'create' | 'edit' | 'delete' | 'publish'): string {
+  return `${PERMISSION_RESOURCE[def.key] ?? def.key}.${action}`
 }
 
 const STATUS_COL: ColumnDef = { key: 'status', label: 'Status', kind: 'status' }
 const UPDATED_COL: ColumnDef = { key: 'updated_at', label: 'Updated', kind: 'date' }
 const seo: FieldDef[] = [
-  { name: 'seo_title', label: 'SEO title', type: 'text', section: 'SEO', help: 'Up to 70 characters. Defaults to the title.' },
-  { name: 'seo_description', label: 'SEO description', type: 'textarea', section: 'SEO', help: 'Up to 180 characters.' },
+  { name: 'seo_title', label: 'SEO title', type: 'text', section: 'SEO', help: 'Default search title (falls back to the name). SEO → Page optimization can override it with a reviewed version.' },
+  { name: 'seo_description', label: 'SEO description', type: 'textarea', section: 'SEO', help: 'Default meta description (falls back to the summary). SEO → Page optimization can override it.' },
 ]
 const publishing: FieldDef[] = [{ name: 'display_order', label: 'Display order', type: 'number', section: 'Publishing', help: 'Lower numbers appear first.' }]
 
@@ -152,7 +163,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/product-categories/',
     titleKey: 'name',
     publishable: false,
-    adminOnlyWrite: true,
     columns: [{ key: 'name', label: 'Name' }, { key: 'slug', label: 'Slug' }, { key: 'product_count', label: 'Products' }, { key: 'display_order', label: 'Order' }],
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
@@ -228,7 +238,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/project-categories/',
     titleKey: 'name',
     publishable: false,
-    adminOnlyWrite: true,
     columns: [{ key: 'name', label: 'Name' }, { key: 'slug', label: 'Slug' }, { key: 'project_count', label: 'Projects' }, { key: 'display_order', label: 'Order' }],
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
@@ -329,7 +338,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/legal/',
     titleKey: 'title',
     publishable: true,
-    adminOnlyWrite: true,
     columns: [{ key: 'title', label: 'Title' }, { key: 'slug', label: 'Slug' }, { key: 'effective_date', label: 'Effective', kind: 'date' }, STATUS_COL],
     previewPath: (r) => `/legal/${r.slug}`,
     fields: [
@@ -347,7 +355,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/navigation/',
     titleKey: 'label',
     publishable: false,
-    adminOnlyWrite: true,
     columns: [{ key: 'label', label: 'Label' }, { key: 'url', label: 'URL' }, { key: 'location', label: 'Location', kind: 'badge' }, { key: 'group', label: 'Footer group' }, { key: 'display_order', label: 'Order' }, { key: 'is_active', label: 'Active', kind: 'bool' }],
     filters: [{ name: 'location', label: 'Location', options: [{ value: 'header', label: 'Header' }, { value: 'footer', label: 'Footer' }, { value: 'legal', label: 'Footer legal row' }] }],
     fields: [
@@ -358,25 +365,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: 'display_order', label: 'Display order', type: 'number' },
       { name: 'is_active', label: 'Active', type: 'boolean' },
       { name: 'open_in_new_tab', label: 'Open in new tab', type: 'boolean' },
-    ],
-  },
-  seo: {
-    key: 'seo',
-    label: 'SEO overrides',
-    singular: 'SEO override',
-    endpoint: '/admin/seo/',
-    titleKey: 'path',
-    publishable: false,
-    adminOnlyWrite: true,
-    description: 'Override the title, description or social image for any URL path.',
-    columns: [{ key: 'path', label: 'Path' }, { key: 'title', label: 'Title' }, { key: 'noindex', label: 'Noindex', kind: 'bool' }, UPDATED_COL],
-    fields: [
-      { name: 'path', label: 'Path', type: 'text', required: true, placeholder: '/products/tavqen-pdf' },
-      { name: 'title', label: 'Title', type: 'text' },
-      { name: 'description', label: 'Description', type: 'textarea', wide: true },
-      { name: 'canonical_url', label: 'Canonical URL', type: 'url' },
-      { name: 'og_image', label: 'Social image', type: 'media' },
-      { name: 'noindex', label: 'Hide from search engines', type: 'boolean' },
     ],
   },
 }
