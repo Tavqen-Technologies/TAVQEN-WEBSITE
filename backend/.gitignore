@@ -9,3 +9,7 @@ private_media/
 staticfiles/
 backups/
 logs/
+
+# Database backups and copies (contain personal data) - never commit
+db.sqlite3.backup-*
+*.bak
