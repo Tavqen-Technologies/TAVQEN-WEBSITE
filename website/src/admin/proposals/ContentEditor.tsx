@@ -11,11 +11,11 @@ import { useProposalOptions, type Content, type Deliverable, type DraftForm, typ
 
 export const EMPTY_CONTENT: Content = {
   title: '', project_description: '', scope_of_work: '', technical_approach: '', assumptions: '', client_responsibilities: '',
-  timeline_summary: '', payment_terms: '', terms_and_conditions: '', currency: '', discount_type: 'NONE', discount_value: '0',
+  timeline_summary: '', payment_terms: '', terms_and_conditions: '', sections: {}, currency: '', discount_type: 'NONE', discount_value: '0',
   line_items: [], deliverables: [], phases: [], payment_schedule: [], tax_rates: [],
 }
 
-const NEW_ITEM: LineItem = { name: '', description: '', category: 'SERVICE', quantity: '1', unit: '', unit_price: '0' }
+const NEW_ITEM: LineItem = { name: '', description: '', category: 'SERVICE', quantity: '1', unit: '', unit_price: '0', discount_percent: '0', is_optional: false, billing: 'ONE_TIME' }
 const NEW_DELIVERABLE: Deliverable = { title: '', description: '', quantity: '' }
 const NEW_PHASE: Phase = { name: '', description: '', duration: '', sequence: '' }
 
@@ -68,6 +68,18 @@ export function ContentEditor<T extends Editable>({ value, onChange, error, mode
       <FieldMessage error={fieldError(error, k)} />
     </Labeled>
   )
+  const sections = value.sections ?? {}
+  /** An optional section: left out of the proposal and the PDF while empty. */
+  const extra = (k: string, rows = 3) => {
+    const meta = opts.data?.sections?.find((s) => s.key === k)
+    if (!meta) return null
+    return (
+      <Labeled label={`${meta.title} (optional)`} htmlFor={`pc-x-${k}`} hint={meta.hint}>
+        <textarea id={`pc-x-${k}`} rows={rows} value={sections[k] ?? ''} onChange={(e) => set('sections' as keyof T, { ...sections, [k]: e.target.value } as T[keyof T])} className={inputCls} maxLength={20000} />
+        <FieldMessage error={fieldError(error, `sections.${k}`) ?? undefined} />
+      </Labeled>
+    )
+  }
   const schedulePct = value.payment_schedule.length === 0 || value.payment_schedule.every((s) => s.percentage !== null)
 
   return (
@@ -101,9 +113,14 @@ export function ContentEditor<T extends Editable>({ value, onChange, error, mode
         </div>
       </Block>
 
-      <Block title="Project overview">
+      <Block title="Summary and scope" hint="Optional sections appear in the proposal only when filled in. Start a line with “- ” for a bullet point.">
+        {extra('executive_summary', 4)}
         {text('project_description', 'Client requirements and project overview', 5)}
+        {extra('client_understanding')}
+        {extra('objectives')}
+        {extra('proposed_solution', 4)}
         {text('scope_of_work', 'Scope of work', 5)}
+        {extra('features', 5)}
       </Block>
 
       <Block title="Deliverables">
@@ -126,8 +143,23 @@ export function ContentEditor<T extends Editable>({ value, onChange, error, mode
 
       <Block title="Technology and approach">
         {text('technical_approach', 'Proposed technologies and development approach', 4)}
-        {text('assumptions', 'Assumptions and dependencies', 3)}
+        {extra('design_approach')}
+        {extra('team')}
+      </Block>
+
+      <Block title="Assumptions and boundaries" hint="Stating what is not included, and how changes are handled, prevents most project disputes.">
+        {text('assumptions', 'Assumptions', 3)}
+        {extra('dependencies')}
         {text('client_responsibilities', 'Client responsibilities', 3)}
+        {extra('out_of_scope', 4)}
+        {extra('change_requests')}
+      </Block>
+
+      <Block title="Quality, handover and support">
+        {extra('quality_assurance')}
+        {extra('deployment_handover')}
+        {extra('support')}
+        {extra('warranty')}
       </Block>
 
       <Block title="Timeline and phases">
@@ -150,7 +182,7 @@ export function ContentEditor<T extends Editable>({ value, onChange, error, mode
         {text('timeline_summary', 'Timeline summary (optional)', 2, 'Overall duration and expected delivery dates.')}
       </Block>
 
-      <Block title="Pricing" hint="Totals, discount, tax and payment amounts are calculated by the server when you save.">
+      <Block title="Pricing" hint="Totals, discount, tax and payment amounts are calculated by the server when you save. Optional and recurring items are listed separately in the proposal and are never added to the total.">
         {value.line_items.length === 0 && <p className="text-sm text-ink-3">No priced items yet.</p>}
         {value.line_items.map((it, i) => {
           const upd = (patch: Partial<LineItem>) => set('line_items', value.line_items.map((x, j) => (j === i ? { ...x, ...patch } : x)) as T['line_items'])
@@ -166,11 +198,21 @@ export function ContentEditor<T extends Editable>({ value, onChange, error, mode
                   <label className="text-xs text-ink-2 sm:col-span-2">Quantity<input inputMode="decimal" value={it.quantity} onChange={(e) => upd({ quantity: e.target.value })} className={`${inputCls} mt-1`} aria-invalid={!!err('quantity')} /></label>
                   <label className="text-xs text-ink-2 sm:col-span-2">Unit<input placeholder="day, page, month…" value={it.unit} onChange={(e) => upd({ unit: e.target.value })} className={`${inputCls} mt-1`} /></label>
                   <label className="text-xs text-ink-2 sm:col-span-2">Unit price<input inputMode="decimal" value={it.unit_price} onChange={(e) => upd({ unit_price: e.target.value })} className={`${inputCls} mt-1`} aria-invalid={!!err('unit_price')} /></label>
+                  <label className="text-xs text-ink-2 sm:col-span-2">Line discount (%)<input inputMode="decimal" value={it.discount_percent ?? '0'} onChange={(e) => upd({ discount_percent: e.target.value })} className={`${inputCls} mt-1`} aria-invalid={!!err('discount_percent')} /></label>
+                  <label className="text-xs text-ink-2 sm:col-span-2">Billing
+                    <select value={it.billing ?? 'ONE_TIME'} onChange={(e) => upd({ billing: e.target.value })} className={`${inputCls} mt-1`}>
+                      {(opts.data?.billing_options ?? [{ value: 'ONE_TIME', label: 'One-time' }]).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-ink-2 sm:col-span-2">
+                    <input type="checkbox" checked={!!it.is_optional} onChange={(e) => upd({ is_optional: e.target.checked })} />
+                    Optional (not in total)
+                  </label>
                   <textarea aria-label={`Item ${i + 1} description`} placeholder="Description (optional)" rows={2} value={it.description} onChange={(e) => upd({ description: e.target.value })} className={`${inputCls} sm:col-span-6`} />
                 </div>
                 <RowTools i={i} n={value.line_items.length} label={`item ${i + 1}`} onMove={(a, b) => set('line_items', move(value.line_items, a, b) as T['line_items'])} onRemove={() => set('line_items', value.line_items.filter((_, j) => j !== i) as T['line_items'])} />
               </div>
-              <FieldMessage error={err('name') ?? err('quantity') ?? err('unit_price')} />
+              <FieldMessage error={err('name') ?? err('quantity') ?? err('unit_price') ?? err('discount_percent')} />
             </div>
           )
         })}
@@ -238,7 +280,11 @@ export function ContentEditor<T extends Editable>({ value, onChange, error, mode
 
       <Block title="Terms">
         {text('payment_terms', 'Payment terms', 3)}
-        {text('terms_and_conditions', 'Terms and conditions', 6)}
+        {extra('third_party_costs')}
+        {extra('intellectual_property')}
+        {extra('confidentiality')}
+        {text('terms_and_conditions', 'Terms and conditions', 6, 'Have legal wording reviewed by a qualified adviser before sending it to clients.')}
+        {extra('next_steps')}
       </Block>
     </div>
   )

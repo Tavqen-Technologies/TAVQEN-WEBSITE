@@ -27,7 +27,9 @@ from apps.crm.permissions import IsCrmStaff
 from apps.crm.views import _day_start
 
 from . import services
+from .outline import EXTRA_SECTIONS
 from .models import (
+    Billing,
     DiscountType,
     LineItemCategory,
     Proposal,
@@ -371,6 +373,8 @@ class OptionsView(APIView):
             "statuses": choices(ProposalStatus),
             "discount_types": choices(DiscountType),
             "line_item_categories": choices(LineItemCategory),
+            "billing_options": choices(Billing),
+            "sections": [{"key": k, "title": title, "hint": hint} for k, (title, hint) in EXTRA_SECTIONS.items()],
             "taxes": TaxRateSerializer(TaxRate.objects.filter(is_active=True), many=True).data,
             "templates": [{"id": t.pk, "name": t.name, "service_type": t.service_type, "description": t.description}
                           for t in ProposalTemplate.objects.filter(is_active=True)],

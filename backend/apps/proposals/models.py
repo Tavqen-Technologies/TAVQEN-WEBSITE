@@ -71,6 +71,12 @@ class ProposalSettings(models.Model):
     )
     default_payment_terms = models.TextField(blank=True)
     default_terms_and_conditions = models.TextField(blank=True)
+    # Shown on the proposal's "prepared by" block and pricing. Have the accountant confirm
+    # the legal name, tax registration and the tax note before the first real proposal.
+    company_legal_name = models.CharField(max_length=160, blank=True, help_text="Only if the business is formally registered: its registered name. Leave empty otherwise.")
+    company_tax_id = models.CharField(max_length=60, blank=True, help_text="Only if the business holds one: the tax registration number. Leave empty otherwise.")
+    tax_note = models.CharField(max_length=300, blank=True, help_text="Printed under the price summary, e.g. how taxes are treated.")
+    attach_pdf = models.BooleanField(default=True, help_text="Attach the PDF to the proposal email (the secure link is always included).")
     updated_by = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -173,6 +179,8 @@ class ProposalVersion(models.Model):
     timeline_summary = models.TextField(blank=True)
     payment_terms = models.TextField(blank=True)
     terms_and_conditions = models.TextField(blank=True)
+    # Optional sections keyed by apps.proposals.outline.EXTRA_SECTIONS (only non-empty ones are kept).
+    sections = models.JSONField(default=dict, blank=True)
 
     valid_until = models.DateField(null=True, blank=True)
     currency = models.CharField(max_length=3)
@@ -225,6 +233,13 @@ class LineItemCategory(models.TextChoices):
     OTHER = "OTHER", "Other"
 
 
+class Billing(models.TextChoices):
+    ONE_TIME = "ONE_TIME", "One-time"
+    MONTHLY = "MONTHLY", "Per month"
+    QUARTERLY = "QUARTERLY", "Per quarter"
+    YEARLY = "YEARLY", "Per year"
+
+
 class ProposalLineItem(models.Model):
     version = models.ForeignKey(ProposalVersion, on_delete=models.CASCADE, related_name="line_items")
     name = models.CharField(max_length=200)
@@ -233,14 +248,26 @@ class ProposalLineItem(models.Model):
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     unit = models.CharField(max_length=30, blank=True)
     unit_price = models.DecimalField(max_digits=14, decimal_places=2)
+    # Line discount in percent; line_total is the amount after it.
+    discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=ZERO)
     line_total = models.DecimalField(max_digits=14, decimal_places=2)
+    # Optional items are offered but NOT part of the total. Recurring items (billing other
+    # than one-time) are listed separately per period and are NOT part of the total either.
+    is_optional = models.BooleanField(default=False)
+    billing = models.CharField(max_length=10, choices=Billing.choices, default=Billing.ONE_TIME)
     display_order = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ["display_order", "id"]
         constraints = [
             models.CheckConstraint(condition=Q(quantity__gt=0) & Q(unit_price__gte=0) & Q(line_total__gte=0), name="proposals_line_item_values"),
+            models.CheckConstraint(condition=Q(discount_percent__gte=0) & Q(discount_percent__lte=100), name="proposals_line_item_discount"),
+            models.CheckConstraint(condition=Q(billing__in=["ONE_TIME", "MONTHLY", "QUARTERLY", "YEARLY"]), name="proposals_line_item_billing"),
         ]
+
+    @property
+    def in_total(self) -> bool:
+        return not self.is_optional and self.billing == Billing.ONE_TIME
 
 
 class ProposalDeliverable(models.Model):

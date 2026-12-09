@@ -17,7 +17,9 @@ from rest_framework import serializers
 
 from apps.crm.serializers import StaffBrief, brief
 
+from .outline import EXTRA_SECTIONS, clean_sections, document_outline
 from .models import (
+    Billing,
     DiscountType,
     LineItemCategory,
     Proposal,
@@ -59,6 +61,9 @@ class LineItemInput(serializers.Serializer):
     quantity = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), max_value=Decimal("1000000"))
     unit = _text(30)
     unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("100000000000"))
+    discount_percent = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=Decimal("0"), max_value=Decimal("100"), default=Decimal("0"))
+    is_optional = serializers.BooleanField(default=False)
+    billing = serializers.ChoiceField(choices=Billing.choices, default=Billing.ONE_TIME)
 
 
 class DeliverableInput(serializers.Serializer):
@@ -100,6 +105,7 @@ class ContentSerializer(serializers.Serializer):
     timeline_summary = _text()
     payment_terms = _text()
     terms_and_conditions = _text()
+    sections = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=20000), required=False)
     currency = serializers.CharField(max_length=3, required=False, allow_blank=True)
     discount_type = serializers.ChoiceField(choices=DiscountType.choices, default=DiscountType.NONE)
     discount_value = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0"), default=Decimal("0"))
@@ -111,6 +117,12 @@ class ContentSerializer(serializers.Serializer):
 
     def validate_currency(self, value):
         return validate_currency(value) if value else ""
+
+    def validate_sections(self, value):
+        unknown = sorted(set(value) - set(EXTRA_SECTIONS))
+        if unknown:
+            raise serializers.ValidationError(f"Unknown section: {', '.join(unknown)}.")
+        return clean_sections(value)
 
     def validate_tax_rates(self, value):
         if len(set(value)) != len(value):
@@ -162,11 +174,13 @@ def version_content(v: ProposalVersion) -> dict:
     return {
         "title": v.title,
         **{f: getattr(v, f) for f in TEXT_FIELDS},
+        "sections": clean_sections(v.sections),
         "currency": v.currency,
         "discount_type": v.discount_type,
         "discount_value": _dec(v.discount_value),
         "line_items": [{"name": i.name, "description": i.description, "category": i.category, "quantity": _dec(i.quantity),
-                        "unit": i.unit, "unit_price": _dec(i.unit_price)} for i in v.line_items.all()],
+                        "unit": i.unit, "unit_price": _dec(i.unit_price), "discount_percent": _dec(i.discount_percent),
+                        "is_optional": i.is_optional, "billing": i.billing} for i in v.line_items.all()],
         "deliverables": [{"title": d.title, "description": d.description, "quantity": d.quantity} for d in v.deliverables.all()],
         "phases": [{"name": p.name, "description": p.description, "duration": p.duration, "sequence": p.sequence} for p in v.phases.all()],
         "payment_schedule": [{"description": s.description, "percentage": _rate(s.percentage) if s.percentage is not None else None,
@@ -176,12 +190,30 @@ def version_content(v: ProposalVersion) -> dict:
     }
 
 
+def _item(i) -> dict:
+    return {"name": i.name, "description": i.description, "category": i.category, "category_label": i.get_category_display(),
+            "quantity": _dec(i.quantity), "unit": i.unit, "unit_price": _dec(i.unit_price), "discount_percent": _dec(i.discount_percent),
+            "is_optional": i.is_optional, "billing": i.billing, "billing_label": i.get_billing_display(), "line_total": _dec(i.line_total)}
+
+
 def pricing_block(v: ProposalVersion) -> dict:
+    """``line_items`` are the items that make up the total. Optional and recurring
+    items are listed separately and are never part of subtotal/total."""
+    items = list(v.line_items.all())
+    recurring = [i for i in items if i.billing != Billing.ONE_TIME and not i.is_optional]
+    optional = [i for i in items if i.is_optional]
+    recurring_totals: dict[str, Decimal] = {}
+    for i in recurring:
+        recurring_totals[i.billing] = recurring_totals.get(i.billing, Decimal("0.00")) + i.line_total
+    cfg = ProposalSettings.load()
     return {
         "currency": v.currency,
-        "line_items": [{"name": i.name, "description": i.description, "category": i.category, "category_label": i.get_category_display(),
-                        "quantity": _dec(i.quantity), "unit": i.unit, "unit_price": _dec(i.unit_price), "line_total": _dec(i.line_total)}
-                       for i in v.line_items.all()],
+        "line_items": [_item(i) for i in items if i.in_total],
+        "recurring_items": [_item(i) for i in recurring],
+        "recurring_totals": [{"billing": b.value, "label": b.label, "amount": _dec(recurring_totals[b.value])}
+                             for b in Billing if b.value in recurring_totals],
+        "optional_items": [_item(i) for i in optional],
+        "tax_note": cfg.tax_note,
         "subtotal": _dec(v.subtotal),
         "discount_type": v.discount_type,
         "discount_value": _dec(v.discount_value),
@@ -202,7 +234,9 @@ def client_document(v: ProposalVersion) -> dict:
     from apps.cms.models import SiteSettings
 
     site = SiteSettings.load()
+    cfg = ProposalSettings.load()
     return {
+        "outline": document_outline(v),
         "proposal_number": v.proposal.proposal_number,
         "version_number": v.version_number,
         "title": v.title,
@@ -215,8 +249,8 @@ def client_document(v: ProposalVersion) -> dict:
         "pricing": pricing_block(v),
         "payment_terms": v.payment_terms,
         "terms_and_conditions": v.terms_and_conditions,
-        "company": {"name": site.site_name or "Tavqen Technology", "email": site.contact_email, "phone": site.phone,
-                    "address": site.address, "website": settings.SITE_URL},
+        "company": {"name": site.site_name or "Tavqen Technology", "legal_name": cfg.company_legal_name, "tax_id": cfg.company_tax_id,
+                    "email": site.contact_email, "phone": site.phone, "address": site.address, "website": settings.SITE_URL},
         "acknowledgement_text": ACK_TEXT,
     }
 
@@ -225,11 +259,16 @@ class VersionSummarySerializer(serializers.ModelSerializer):
     response = serializers.SerializerMethodField()
     has_pdf = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
+    is_superseded = serializers.SerializerMethodField()
 
     class Meta:
         model = ProposalVersion
         fields = ["id", "version_number", "revision_reason", "title", "total", "currency", "valid_until", "locked_at", "sent_at",
-                  "has_pdf", "response", "created_by", "created_at"]
+                  "has_pdf", "is_superseded", "response", "created_by", "created_at"]
+
+    def get_is_superseded(self, obj) -> bool:
+        """A newer version replaced this one; its links no longer work."""
+        return obj.proposal.current_version_id != obj.pk
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_response(self, obj):
@@ -315,11 +354,24 @@ class LinkSerializer(serializers.ModelSerializer):
     version_number = serializers.IntegerField(source="version.version_number", read_only=True)
     delivery_label = serializers.CharField(source="get_delivery_status_display", read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+    email = serializers.SerializerMethodField()
 
     class Meta:
         model = ProposalAccessLink
         fields = ["id", "version_number", "recipient_email", "expires_at", "revoked_at", "revoke_reason", "delivery_status", "delivery_label",
-                  "send_count", "last_sent_at", "first_viewed_at", "last_viewed_at", "view_count", "is_active", "created_at"]
+                  "email", "send_count", "last_sent_at", "first_viewed_at", "last_viewed_at", "view_count", "is_active", "created_at"]
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_email(self, obj):
+        """What the mail provider last reported for this link's email (delivered, bounced ...).
+        ``delivery_status`` only says whether the provider accepted it."""
+        from apps.mailer import service as mailer
+
+        e = mailer.latest_for(obj)
+        if e is None:
+            return None
+        return {"status": e.status, "label": e.get_status_display(), "error": e.error, "at": e.last_event_at or e.accepted_at or e.created_at,
+                "attached_pdf": e.has_attachment}
 
 
 class CommentSerializer(serializers.ModelSerializer):
@@ -386,7 +438,8 @@ class TemplateSerializer(serializers.ModelSerializer):
         clean = {k: v for k, v in s.validated_data.items()}
         # Store JSON-safe values.
         clean["discount_value"] = str(clean.get("discount_value", "0"))
-        clean["line_items"] = [{**i, "quantity": str(i["quantity"]), "unit_price": str(i["unit_price"])} for i in clean.get("line_items", [])]
+        clean["line_items"] = [{**i, "quantity": str(i["quantity"]), "unit_price": str(i["unit_price"]),
+                                "discount_percent": str(i.get("discount_percent", "0"))} for i in clean.get("line_items", [])]
         clean["payment_schedule"] = [{**p, "percentage": str(p["percentage"]) if p.get("percentage") is not None else None,
                                       "amount": str(p["amount"]) if p.get("amount") is not None else None}
                                      for p in clean.get("payment_schedule", [])]
@@ -409,7 +462,8 @@ class TaxRateSerializer(serializers.ModelSerializer):
 class SettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProposalSettings
-        fields = ["default_currency", "default_validity_days", "link_expiry_days", "default_payment_terms", "default_terms_and_conditions", "updated_at"]
+        fields = ["default_currency", "default_validity_days", "link_expiry_days", "default_payment_terms", "default_terms_and_conditions",
+                  "company_legal_name", "company_tax_id", "tax_note", "attach_pdf", "updated_at"]
         read_only_fields = ["updated_at"]
 
     def validate_default_currency(self, value):

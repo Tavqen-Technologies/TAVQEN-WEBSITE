@@ -5,8 +5,11 @@ schedule amount. Totals sent by API clients are never read.
 
 Rules
 -----
-* line total      = round(quantity x unit price)
-* subtotal        = sum of line totals
+* line total      = round(quantity x unit price) - round(that x line discount % / 100)
+* An item counts towards the total only when it is one-time and not optional.
+  Optional items and recurring items (monthly / quarterly / yearly) get a line
+  total, are summed separately (before tax) and never enter subtotal or total.
+* subtotal        = sum of the line totals that count
 * discount        = PERCENT: round(subtotal x p / 100), 0 <= p <= 100
                     FIXED:   the amount, never more than the subtotal
 * taxable amount  = subtotal - discount
@@ -40,6 +43,19 @@ def money(value) -> Decimal:
 
 
 @dataclass
+class Item:
+    quantity: Decimal
+    unit_price: Decimal
+    discount_percent: Decimal = ZERO
+    is_optional: bool = False
+    billing: str = "ONE_TIME"
+
+    @property
+    def in_total(self) -> bool:
+        return not self.is_optional and self.billing == "ONE_TIME"
+
+
+@dataclass
 class TaxLine:
     name: str
     rate: Decimal
@@ -67,19 +83,37 @@ class Totals:
     schedule_mode: str = "none"  # none | percentage | amount
     schedule_balanced: bool = True
     schedule_allocated: Decimal = ZERO
+    optional_total: Decimal = ZERO  # one-time optional items, before tax, not in total
+    recurring: dict[str, Decimal] = field(default_factory=dict)  # billing -> sum of included recurring items, before tax
 
 
-def calculate(*, items: list[tuple[Decimal, Decimal]], discount_type: str, discount_value: Decimal,
+def calculate(*, items: list, discount_type: str, discount_value: Decimal,
               taxes: list[TaxLine], schedule: list[ScheduleLine]) -> Totals:
-    """``items`` are (quantity, unit_price). Raises ValidationError on inconsistent input."""
+    """``items`` are ``Item`` objects (or plain (quantity, unit_price) pairs).
+    Raises ValidationError on inconsistent input."""
+    items = [i if isinstance(i, Item) else Item(Decimal(i[0]), Decimal(i[1])) for i in items]
     line_totals = []
-    for i, (qty, price) in enumerate(items):
-        if qty <= 0:
+    counted = ZERO
+    optional_total = ZERO
+    recurring: dict[str, Decimal] = {}
+    for i, item in enumerate(items):
+        if item.quantity <= 0:
             raise ValidationError({"line_items": {i: {"quantity": ["Quantity must be greater than zero."]}}})
-        if price < 0:
+        if item.unit_price < 0:
             raise ValidationError({"line_items": {i: {"unit_price": ["Unit price cannot be negative."]}}})
-        line_totals.append(money(qty * price))
-    subtotal = money(sum(line_totals, ZERO))
+        pct = Decimal(item.discount_percent or 0)
+        if pct < 0 or pct > HUNDRED:
+            raise ValidationError({"line_items": {i: {"discount_percent": ["Use a discount between 0 and 100%."]}}})
+        gross = money(item.quantity * item.unit_price)
+        net = gross - money(gross * pct / HUNDRED)
+        line_totals.append(net)
+        if item.in_total:
+            counted += net
+        elif item.billing != "ONE_TIME" and not item.is_optional:
+            recurring[item.billing] = recurring.get(item.billing, ZERO) + net
+        elif item.billing == "ONE_TIME":
+            optional_total += net
+    subtotal = money(counted)
 
     discount_value = Decimal(discount_value or 0)
     if discount_value < 0:
@@ -106,7 +140,8 @@ def calculate(*, items: list[tuple[Decimal, Decimal]], discount_type: str, disco
     if total > MAX_AMOUNT:
         raise ValidationError({"line_items": ["The total is too large."]})
 
-    result = Totals(line_totals, subtotal, discount, taxable, tax_lines, tax_total, total)
+    result = Totals(line_totals, subtotal, discount, taxable, tax_lines, tax_total, total,
+                    optional_total=optional_total, recurring=recurring)
     _schedule(result, schedule)
     return result
 

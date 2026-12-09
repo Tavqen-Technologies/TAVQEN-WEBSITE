@@ -222,7 +222,7 @@ function VersionsTab({ p }: { p: ProposalDetail }) {
         <li key={ver.id} className="rounded-xl border border-line bg-paper px-5 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="font-medium">Version {ver.version_number}{ver.version_number === p.current_version?.version_number ? ' (current)' : ''}</p>
+              <p className="font-medium">Version {ver.version_number}{ver.version_number === p.current_version?.version_number ? ' (current)' : ver.is_superseded ? ' (superseded)' : ''}</p>
               <p className="text-xs text-ink-3">Created {formatWhen(ver.created_at)}{ver.created_by ? ` by ${ver.created_by.name}` : ''} · {ver.sent_at ? `sent ${formatWhen(ver.sent_at)}` : ver.locked_at ? 'locked (never sent)' : 'draft'}</p>
               {ver.revision_reason && <p className="mt-1 text-sm text-ink-2">Reason: {ver.revision_reason}</p>}
               {ver.response && <p className="mt-1 text-sm"><strong className="font-medium">{ver.response.decision_label}</strong> by {ver.response.responder_name} ({ver.response.responder_email}) on {formatWhen(ver.response.created_at)}{ver.response.comment ? ` — “${ver.response.comment}”` : ''}</p>}
@@ -264,6 +264,11 @@ function AccessTab({ p, onDelivery, apply }: { p: ProposalDetail; onDelivery: (d
                     <p className="font-medium">{l.recipient_email} <span className="text-xs font-normal text-ink-3">· version {l.version_number}</span></p>
                     <p className="text-xs text-ink-3">{l.is_active ? `Active until ${formatWhen(l.expires_at)}` : l.revoked_at ? `Revoked ${formatWhen(l.revoked_at)}${l.revoke_reason ? ` (${l.revoke_reason})` : ''}` : 'Expired'}</p>
                     <p className="text-xs text-ink-3">{l.delivery_label} · sent {l.send_count}× · opened {l.view_count}×{l.last_viewed_at ? `, last ${formatWhen(l.last_viewed_at)}` : ''}</p>
+                    {l.email && (
+                      <p className={`text-xs ${['bounced', 'complained', 'rejected', 'failed', 'suppressed'].includes(l.email.status) ? 'font-medium text-danger' : 'text-ink-3'}`}>
+                        Email: {l.email.label.toLowerCase()} {formatWhen(l.email.at)}{l.email.attached_pdf ? ' · PDF attached' : ''}{l.email.error ? ` — ${l.email.error}` : ''}
+                      </p>
+                    )}
                   </div>
                   {l.is_active && (p.actions.can_resend || p.actions.can_edit || p.actions.can_revise) && (
                     <div className="flex gap-3 text-xs font-medium">
@@ -375,10 +380,10 @@ function DeliveryResult({ delivery, onClose }: { delivery: Delivery | null; onCl
     <Modal open={!!delivery} onClose={onClose} title={delivery?.emailed ? 'Proposal sent' : 'Proposal ready to share'} size="md"
       footer={<Button size="sm" onClick={onClose}>Done</Button>}>
       {delivery?.emailed ? (
-        <p className="text-sm text-ink-2">The email was accepted by the mail server. Delivery to the inbox cannot be confirmed by SMTP.</p>
+        <p className="text-sm text-ink-2">The email was accepted by the mail service{delivery.attached_pdf ? ' with the PDF attached' : ''}. That is not proof of delivery: the delivery, bounce or complaint status appears under “Client links” once the provider reports it.</p>
       ) : (
         <div className="space-y-3 text-sm text-ink-2">
-          <p>{delivery?.email_configured ? 'The email could not be sent.' : 'Email is not configured on this server (EMAIL_HOST is unset), so nothing was emailed.'} Share this personal link with the client yourself. It is shown only now.</p>
+          <p>{delivery?.email_configured ? `The email could not be sent${delivery.error ? ` (${delivery.error})` : ''}.` : 'Email sending is not enabled on this server, so nothing was emailed.'} Share this personal link with the client yourself. It is shown only now.</p>
           <div className="flex gap-2">
             <input readOnly value={delivery?.manual_link ?? ''} className={`${inputCls} font-mono text-xs`} aria-label="Proposal link" onFocus={(e) => e.target.select()} />
             <Button size="sm" variant="secondary" onClick={() => { navigator.clipboard?.writeText(delivery?.manual_link ?? ''); toast.success('Link copied') }}>Copy</Button>

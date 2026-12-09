@@ -427,8 +427,9 @@ class PublicAccessTests(ProposalBase):
         self.assertIsNotNone(self.lead.won_at)
         self.assertTrue(self.lead.activities.filter(summary__contains="accepted by Ada Lovelace").exists())
         staff_mail = [m for m in mail.outbox if "Proposal accepted" in m.subject]
-        self.assertEqual(len(staff_mail), 1)
-        self.assertEqual(set(staff_mail[0].to), {"admin@example.com", "admin2@example.com", "team@example.com"})
+        # One message per recipient, so delivery and bounces are tracked per address.
+        self.assertEqual(len(staff_mail), 3)
+        self.assertEqual({m.to[0] for m in staff_mail}, {"admin@example.com", "admin2@example.com", "team@example.com"})
         self.assertIn("Nothing was created automatically", staff_mail[0].body)
         # Business rule: no account, organization, invitation or project is created.
         self.assertEqual(before, (ClientOrganization.objects.count(), User.objects.count(), ClientMembership.objects.count(),

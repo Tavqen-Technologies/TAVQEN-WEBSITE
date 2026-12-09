@@ -42,9 +42,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
-from django.template.loader import render_to_string
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -142,10 +140,11 @@ def readiness(version: ProposalVersion) -> list[str]:
         problems.append("Add the client's email address.")
     if not version.client_name:
         problems.append("Add the client's name.")
-    if not version.line_items.exists():
+    items = list(version.line_items.all())
+    if not items:
         problems.append("Add at least one priced item.")
-    elif version.total <= 0:
-        problems.append("The total must be greater than zero.")
+    elif version.total <= 0 and not any(i.billing != "ONE_TIME" and not i.is_optional and i.line_total > 0 for i in items):
+        problems.append("The total must be greater than zero (optional items do not count towards it).")
     if not version.valid_until:
         problems.append("Set a valid-until date.")
     elif version.valid_until < business_today():
@@ -190,7 +189,8 @@ def apply_content(version: ProposalVersion, data: dict, *, snapshot_from: Propos
     # Inactive taxes may stay only where an earlier snapshot exists (this draft, or the version being revised).
     taxes = _resolve_taxes(snapshot_from or (version if version.pk else None), data.get("tax_rates", []))
     totals = pricing.calculate(
-        items=[(Decimal(i["quantity"]), Decimal(i["unit_price"])) for i in items],
+        items=[pricing.Item(Decimal(i["quantity"]), Decimal(i["unit_price"]), Decimal(i.get("discount_percent") or 0),
+                            bool(i.get("is_optional")), i.get("billing") or "ONE_TIME") for i in items],
         discount_type=data.get("discount_type", "NONE"),
         discount_value=Decimal(data.get("discount_value") or 0),
         taxes=[t for _, t in taxes],
@@ -200,6 +200,8 @@ def apply_content(version: ProposalVersion, data: dict, *, snapshot_from: Propos
     for f in ["title", "client_name", "client_company", "client_email", *TEXT_FIELDS, "valid_until", "currency"]:
         if f in data and (data[f] or f not in {"title", "currency"}):
             setattr(version, f, data[f])
+    if "sections" in data:
+        version.sections = data["sections"] or {}
     version.discount_type = data.get("discount_type", "NONE")
     version.discount_value = Decimal(data.get("discount_value") or 0)
     version.subtotal, version.discount_amount = totals.subtotal, totals.discount_amount
@@ -214,7 +216,8 @@ def apply_content(version: ProposalVersion, data: dict, *, snapshot_from: Propos
     ProposalLineItem.objects.bulk_create([
         ProposalLineItem(version=version, name=i["name"], description=i.get("description", ""), category=i.get("category", "SERVICE"),
                          quantity=Decimal(i["quantity"]), unit=i.get("unit", ""), unit_price=Decimal(i["unit_price"]),
-                         line_total=totals.line_totals[n], display_order=n)
+                         discount_percent=Decimal(i.get("discount_percent") or 0), is_optional=bool(i.get("is_optional")),
+                         billing=i.get("billing") or "ONE_TIME", line_total=totals.line_totals[n], display_order=n)
         for n, i in enumerate(items)
     ])
     ProposalDeliverable.objects.bulk_create([
@@ -352,35 +355,50 @@ def _issue_link(version: ProposalVersion, recipient: str, actor) -> tuple[Propos
 def _deliver(link: ProposalAccessLink, raw: str, message: str = "") -> dict:
     """Email the link. Returns the delivery state; the raw link is returned to
     staff only when it was not emailed, so they can pass it on themselves."""
-    from apps.cms.models import SiteSettings
+    from apps.mailer import service as mailer
+
+    from .pdf import fmt_money
 
     version = link.version
-    site = SiteSettings.load()
     url = proposal_link(raw)
-    ctx = {
-        "site_name": site.site_name or "Tavqen Technology", "client_name": version.client_name, "title": version.title,
-        "number": version.proposal.proposal_number, "version": version.version_number, "link": url, "message": message,
-        "valid_until": version.valid_until, "link_expires_at": link.expires_at, "contact_email": site.contact_email,
-    }
-    sent = False
-    if settings.EMAIL_ENABLED:
+    number = version.proposal.proposal_number
+    filename = f"{number}-v{version.version_number}.pdf"
+    # The PDF is attached only when it is small enough to email reliably; the secure link
+    # (which also offers the download) is always in the message.
+    attachments = []
+    if ProposalSettings.load().attach_pdf and version.pdf_file:
         try:
-            text = render_to_string("proposals/email/proposal.txt", ctx)
-            html = render_to_string("proposals/email/proposal.html", ctx)
-            msg = EmailMultiAlternatives(f"Proposal {ctx['number']}: {version.title}", text, settings.DEFAULT_FROM_EMAIL, [link.recipient_email])
-            msg.attach_alternative(html, "text/html")
-            msg.send(fail_silently=False)
-            sent = True
-        except Exception:  # SMTP/network failure: recorded, never raised
-            logger.exception("Proposal email failed for link %s", link.pk)
+            with version.pdf_file.open("rb") as fh:
+                pdf_bytes = fh.read()
+            if len(pdf_bytes) <= settings.EMAIL_MAX_ATTACHMENT_BYTES:
+                attachments = [(filename, pdf_bytes, "application/pdf")]
+        except OSError:
+            logger.exception("Stored proposal PDF could not be read for link %s", link.pk)
+    recurring = [i for i in version.line_items.all() if i.billing != "ONE_TIME" and not i.is_optional]
+    ctx = {
+        "client_name": version.client_name, "client_company": version.client_company, "title": version.title,
+        "number": number, "version": version.version_number, "link": url, "message": message,
+        "valid_until": version.valid_until, "link_expires_at": link.expires_at,
+        "total": fmt_money(version.total, version.currency) if version.total else "", "has_recurring": bool(recurring),
+        "attached": bool(attachments), "filename": filename,
+        "preheader": f"Proposal {number} for {version.client_company or version.client_name}: {version.title}",
+    }
+    result = mailer.send(
+        kind="proposal", to=link.recipient_email, subject=f"Proposal {number}: {version.title}", template="proposals/email/proposal",
+        context=ctx, attachments=attachments, related=link, idempotency_key=f"proposal-link:{link.pk}:{link.send_count + 1}",
+    )
+    sent = result.accepted
     link.send_count += 1
     link.last_sent_at = timezone.now()
     link.delivery_status = LinkDelivery.EMAILED if sent else (LinkDelivery.FAILED if settings.EMAIL_ENABLED else LinkDelivery.MANUAL)
     link.save(update_fields=["send_count", "last_sent_at", "delivery_status"])
-    result = {"delivery_status": link.delivery_status, "emailed": sent, "email_configured": settings.EMAIL_ENABLED}
+    out = {"delivery_status": link.delivery_status, "emailed": sent, "email_configured": settings.EMAIL_ENABLED,
+           "attached_pdf": sent and bool(attachments)}
     if not sent:
-        result["manual_link"] = url
-    return result
+        # Staff get the link to pass on themselves, and the reason the email did not go out.
+        out["manual_link"] = url
+        out["error"] = result.error
+    return out
 
 
 def send(proposal: Proposal, *, actor, request=None, recipient_email: str = "", message: str = "") -> dict:

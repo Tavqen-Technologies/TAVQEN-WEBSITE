@@ -66,6 +66,28 @@ function Defaults() {
           <textarea id="s-terms" rows={6} value={form.default_terms_and_conditions} onChange={(e) => setForm({ ...form, default_terms_and_conditions: e.target.value })} className={inputCls} />
         </Labeled>
       </div>
+      <h3 className="mt-6 text-sm font-semibold text-ink">Registration details on proposals (optional)</h3>
+      <p className="mt-1 text-xs text-ink-3">Leave these empty unless the business is formally registered. Proposals then show the brand name only and no tax registration. Enter real, verified details only; have tax wording checked by an accountant.</p>
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <Labeled label="Registered name (only once registered)" htmlFor="s-legal">
+          <input id="s-legal" value={form.company_legal_name ?? ''} onChange={(e) => setForm({ ...form, company_legal_name: e.target.value })} className={inputCls} maxLength={160} />
+          <FieldMessage error={fieldError(m.error, 'company_legal_name')} />
+        </Labeled>
+        <Labeled label="Tax registration number (only if held)" htmlFor="s-taxid" hint="For example a GSTIN, once issued.">
+          <input id="s-taxid" value={form.company_tax_id ?? ''} onChange={(e) => setForm({ ...form, company_tax_id: e.target.value })} className={inputCls} maxLength={60} />
+          <FieldMessage error={fieldError(m.error, 'company_tax_id')} />
+        </Labeled>
+      </div>
+      <div className="mt-4 space-y-4">
+        <Labeled label="Tax note under the price table" htmlFor="s-taxnote" hint="Optional. For example how tax is applied or that prices exclude tax.">
+          <textarea id="s-taxnote" rows={2} value={form.tax_note ?? ''} onChange={(e) => setForm({ ...form, tax_note: e.target.value })} className={inputCls} maxLength={300} />
+          <FieldMessage error={fieldError(m.error, 'tax_note')} />
+        </Labeled>
+        <label className="flex items-start gap-2 text-sm text-ink-2">
+          <input type="checkbox" className="mt-1" checked={form.attach_pdf ?? true} onChange={(e) => setForm({ ...form, attach_pdf: e.target.checked })} />
+          <span>Attach the proposal PDF to the email. The secure link is always included; a PDF that is too large to attach is left out automatically.</span>
+        </label>
+      </div>
       <Button size="sm" className="mt-4" loading={m.isPending} onClick={() => m.mutate()}>Save defaults</Button>
     </Section>
   )

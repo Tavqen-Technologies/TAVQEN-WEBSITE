@@ -39,6 +39,12 @@ export interface LineItem {
   quantity: string
   unit: string
   unit_price: string
+  /** Percent off this line, 0-100. */
+  discount_percent: string
+  /** Offered, but not part of the total. */
+  is_optional: boolean
+  /** ONE_TIME, or a recurring period (never part of the total). */
+  billing: string
 }
 export interface Deliverable {
   title: string
@@ -68,6 +74,8 @@ export interface Content {
   timeline_summary: string
   payment_terms: string
   terms_and_conditions: string
+  /** Optional sections, keyed as in backend/apps/proposals/outline.py. Empty ones are left out of the document. */
+  sections: Record<string, string>
   currency: string
   discount_type: string
   discount_value: string
@@ -96,6 +104,8 @@ export interface VersionSummary {
   locked_at: string | null
   sent_at: string | null
   has_pdf: boolean
+  /** A newer version exists: this one is history and can no longer be accepted. */
+  is_superseded?: boolean
   response: { decision: string; decision_label: string; responder_name: string; responder_email: string; comment: string; created_at: string } | null
   created_by: StaffBrief | null
   created_at: string
@@ -128,6 +138,8 @@ export interface ProposalLink {
   view_count: number
   is_active: boolean
   created_at: string
+  /** What the mail provider last reported for this link's email; null when nothing was emailed. */
+  email?: { status: string; label: string; error: string; at: string; attached_pdf: boolean } | null
 }
 
 export interface ProposalDetail extends Omit<ProposalRow, 'lead'> {
@@ -150,6 +162,8 @@ export interface Delivery {
   delivery_status: string
   emailed: boolean
   email_configured: boolean
+  attached_pdf?: boolean
+  error?: string
   manual_link?: string
 }
 
@@ -167,12 +181,18 @@ export interface ProposalSettings {
   link_expiry_days: number
   default_payment_terms: string
   default_terms_and_conditions: string
+  company_legal_name: string
+  company_tax_id: string
+  tax_note: string
+  attach_pdf: boolean
 }
 
 export interface ProposalOptions {
   statuses: Choice[]
   discount_types: Choice[]
   line_item_categories: Choice[]
+  billing_options?: Choice[]
+  sections?: { key: string; title: string; hint: string }[]
   taxes: TaxRate[]
   templates: { id: number; name: string; service_type: string; description: string }[]
   settings: ProposalSettings
