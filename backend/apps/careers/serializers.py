@@ -28,7 +28,8 @@ class JobOpeningListSerializer(serializers.ModelSerializer):
         model = JobOpening
         fields = [
             "id", "slug", "title", "department", "location", "employment_type", "employment_type_label",
-            "workplace", "workplace_label", "summary", "closes_on", "published_at",
+            "workplace", "workplace_label", "summary", "closes_on", "published_at", "code", "experience",
+            "compensation", "tech_stack",
         ]
 
 
@@ -47,7 +48,8 @@ class JobOpeningAdminSerializer(ModelCleanMixin, serializers.ModelSerializer):
         model = JobOpening
         fields = [
             "id", "title", "slug", "department", "location", "employment_type", "workplace", "summary",
-            "description", "responsibilities", "requirements", "nice_to_have", "closes_on", "status",
+            "description", "responsibilities", "requirements", "nice_to_have", "closes_on", "code", "experience",
+            "compensation", "tech_stack", "status",
             "display_order", "published_at", "seo_title", "seo_description", "application_count",
             "created_at", "updated_at",
         ]

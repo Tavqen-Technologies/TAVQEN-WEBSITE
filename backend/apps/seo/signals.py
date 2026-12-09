@@ -10,11 +10,12 @@ from apps.careers.models import JobOpening
 from apps.cms.models import LegalPage, SEOSettings
 from apps.products.models import Product
 from apps.projects.models import Project
+from apps.services.models import Service
 
 from .models import RedirectRule
 from .redirects import invalidate_cache
 
-PREFIXES = {Product: "/products/", Project: "/projects/", JobOpening: "/careers/", LegalPage: "/legal/"}
+PREFIXES = {Product: "/products/", Project: "/projects/", JobOpening: "/careers/", LegalPage: "/legal/", Service: "/what-we-build/"}
 
 
 def _remember_slug(sender, instance, **kwargs):

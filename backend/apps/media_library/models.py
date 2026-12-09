@@ -17,10 +17,25 @@ def media_upload_path(instance, filename: str) -> str:
 class MediaAsset(TimeStampedModel):
     """A reusable, validated image in the media library."""
 
+    class Category(models.TextChoices):
+        BRAND = "brand", "Brand and logos"
+        HOME = "home", "Home"
+        COMPANY = "company", "Company"
+        SERVICES = "services", "Services"
+        PRODUCTS = "products", "Products"
+        PROJECTS = "projects", "Projects"
+        CAREERS = "careers", "Careers"
+        CONTACT = "contact", "Contact"
+        ILLUSTRATIONS = "illustrations", "Illustrations"
+        BACKGROUNDS = "backgrounds", "Backgrounds"
+        DEFAULTS = "defaults", "Default and fallback images"
+        OTHER = "other", "Other assets"
+
     file = models.ImageField(upload_to=media_upload_path, width_field="width", height_field="height")
     title = models.CharField(max_length=160, blank=True)
     alt_text = models.CharField(max_length=250, blank=True, help_text="Describe the image for screen readers.")
     caption = models.CharField(max_length=250, blank=True)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER, db_index=True)
     is_decorative = models.BooleanField(
         default=False, help_text="Purely decorative images are announced with an empty alt attribute."
     )

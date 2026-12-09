@@ -10,7 +10,8 @@ from apps.audit.services import record
 from apps.cms.models import SiteSettings
 from apps.core.access import ResourcePermission
 from apps.core.throttles import SubmissionThrottle
-from apps.core.utils import client_ip, notify
+from apps.core.utils import client_ip
+from apps.mailer import service as mailer
 from apps.crm.services import create_lead_for_new_inquiry
 
 from .models import ProjectInquiry
@@ -40,23 +41,36 @@ class InquiryCreateView(mixins.CreateModelMixin, viewsets.GenericViewSet):
         return Response({"ok": True, "reference": f"INQ-{inquiry.pk:05d}"}, status=status.HTTP_201_CREATED)
 
 
+def _service_labels(inq: ProjectInquiry) -> list[str]:
+    labels = dict(ProjectInquiry.ProjectType.choices)
+    return [labels.get(s, s) for s in (inq.services or [])]
+
+
 def _notify_inquiry(inq: ProjectInquiry, lead=None) -> None:
+    """Team alert + customer confirmation. Each is sent at most once per inquiry."""
     site = SiteSettings.load()
     team = settings.NOTIFY_EMAILS or ([site.contact_email] if site.contact_email else [])
-    notify(
-        f"New {inq.get_inquiry_type_display().lower()}: {inq.name}",
-        f"Type: {inq.get_inquiry_type_display()}\nName: {inq.name}\nEmail: {inq.email}\n"
-        f"Company: {inq.company or '-'}\nProject type: {inq.get_project_type_display() or '-'}\n"
-        f"Budget: {inq.budget_range or '-'}\nTimeline: {inq.timeline or '-'}\n\n{inq.description}\n\n"
-        f"Open in the CMS: {settings.SITE_URL}/admin/inquiries/{inq.pk}\n"
-        + (f"CRM lead {lead.lead_number}: {settings.SITE_URL}/admin/crm/leads/{lead.pk}\n" if lead else ""),
-        team,
+    reference = f"INQ-{inq.pk:05d}"
+    kind_label = inq.get_inquiry_type_display()
+    services = ", ".join(_service_labels(inq))
+    rows = [("Reference", reference), ("Type", kind_label), ("Name", inq.name), ("Email", inq.email), ("Company", inq.company or "-"),
+            ("Project type", inq.get_project_type_display() or "-"), ("Services", services or "-"),
+            ("Budget", inq.budget_range or "-"), ("Timeline", inq.timeline or "-")]
+    mailer.send(
+        kind="inquiry_team_alert", to=team, subject=f"New {kind_label.lower()}: {inq.name} ({reference})",
+        template="mailer/staff_alert",
+        context={"label": "New inquiry", "heading": f"New {kind_label.lower()} from {inq.name}", "rows": rows, "body": inq.description,
+                 "cta_url": f"{settings.SITE_URL}/admin/inquiries/{inq.pk}", "cta_label": "Open the inquiry",
+                 "links": [(f"CRM lead {lead.lead_number}", f"{settings.SITE_URL}/admin/crm/leads/{lead.pk}")] if lead else []},
+        reply_to=inq.email,  # replying to the alert answers the person who wrote in
+        idempotency_key=f"inquiry-team:{inq.pk}", related=inq,
     )
-    notify(
-        f"Thanks for contacting {site.site_name}",
-        f"Hi {inq.name},\n\nThank you for reaching out. We've received your message and a member of "
-        f"our team will reply to you.\n\n- {site.site_name}",
-        [inq.email],
+    mailer.send(
+        kind="inquiry_confirmation", to=inq.email, subject=f"We received your message - {site.site_name} ({reference})",
+        template="mailer/inquiry_received",
+        context={"name": inq.name, "reference": reference, "inquiry_type": kind_label.lower(), "services": services,
+                 "preheader": f"Thank you for contacting {site.site_name}. Your reference is {reference}."},
+        idempotency_key=f"inquiry-confirmation:{inq.pk}", related=inq,
     )
 
 

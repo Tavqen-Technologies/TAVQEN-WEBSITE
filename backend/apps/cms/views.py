@@ -28,8 +28,17 @@ from apps.services.models import Service
 from apps.services.serializers import ServicePublicSerializer
 from apps.team.models import TeamMember
 
-from .models import FAQ, LegalPage, NavigationItem, PageContent, PageSection, SectionProduct, SEOSettings, SiteSettings
+from django.db import transaction
+from rest_framework import status as http_status
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+
+from .models import FAQ, ImageSlot, InterfaceText, LegalPage, NavigationItem, PageContent, PageSection, SectionProduct, SEOSettings, SiteSettings
 from .serializers import (
+    ImageSlotSerializer,
+    InterfaceTextSerializer,
+    image_slot_map,
+    interface_text_map,
     AuditLogSerializer,
     FAQAdminSerializer,
     FAQPublicSerializer,
@@ -69,7 +78,7 @@ def navigation(request):
 
 def _page_queryset():
     return PageContent.objects.prefetch_related(
-        Prefetch("sections", queryset=PageSection.objects.select_related("image").order_by("display_order", "id"))
+        Prefetch("sections", queryset=PageSection.objects.select_related("image", "mobile_image").prefetch_related("media_items__media").order_by("display_order", "id"))
     ).select_related("og_image")
 
 
@@ -85,7 +94,7 @@ def _home_featured_products(page: PageContent) -> list[Product]:
     disappears from the home page on its own. If the section does not exist
     (older databases), fall back to the products flagged as featured.
     """
-    base = Product.objects.published().select_related("category", "logo", "cover")
+    base = Product.objects.published().select_related("category", "logo", "cover").prefetch_related("screenshots__media")
     section = next((s for s in page.sections.all() if s.key == "featured_products"), None)
     if section is None:
         return list(base.filter(is_featured=True)[:HOME_FEATURED_PRODUCT_LIMIT])
@@ -113,7 +122,7 @@ def page_detail(request, key: str):
             many=True, context=ctx,
         ).data
         data["services"] = ServicePublicSerializer(
-            Service.objects.published().select_related("image").prefetch_related("related_projects"),
+            Service.objects.published().select_related("image").prefetch_related("related_projects", "related_services"),
             many=True, context=ctx,
         ).data
     return Response(data)
@@ -216,7 +225,7 @@ class PageAdminViewSet(CmsModelViewSet):
 
 class PageSectionAdminViewSet(CmsModelViewSet):
     permission_resource = "pages"
-    queryset = PageSection.objects.select_related("page", "image").prefetch_related("product_links")
+    queryset = PageSection.objects.select_related("page", "image", "mobile_image").prefetch_related("product_links", "media_items__media")
     serializer_class = PageSectionAdminSerializer
     # Note: "page" is reserved for pagination, so filter by page__key.
     filterset_fields = ["page__key", "is_visible"]
@@ -226,12 +235,12 @@ class PageSectionAdminViewSet(CmsModelViewSet):
     # Adding a section is an edit of its page; removing one needs pages.delete.
     permission_actions = {**CmsModelViewSet.permission_actions, "create": "edit"}
 
-    def _guard_page(self, serializer):
-        page = serializer.validated_data.get("page") or getattr(serializer.instance, "page", None)
+    def _check_page(self, page):
         if page is not None and page.status != PublicationStatus.DRAFT and not self.can_publish():
-            from rest_framework.exceptions import PermissionDenied
-
             raise PermissionDenied("Editors can only edit sections of draft pages.")
+
+    def _guard_page(self, serializer):
+        self._check_page(serializer.validated_data.get("page") or getattr(serializer.instance, "page", None))
 
     def perform_create(self, serializer):
         self._guard_page(serializer)
@@ -240,6 +249,121 @@ class PageSectionAdminViewSet(CmsModelViewSet):
     def perform_update(self, serializer):
         self._guard_page(serializer)
         super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        self._check_page(instance.page)
+        super().perform_destroy(instance)
+
+    @extend_schema(
+        request=inline_serializer("SectionReorder", {"page": serializers.IntegerField(), "ids": serializers.ListField(child=serializers.IntegerField())}),
+        responses=PageSectionAdminSerializer(many=True),
+    )
+    @action(detail=False, methods=["post"])
+    def reorder(self, request):
+        """Set the display order of a page's sections: ``{"page": id, "ids": [section ids in order]}``."""
+        page = get_object_or_404(PageContent, pk=request.data.get("page"))
+        self._check_page(page)
+        ids = request.data.get("ids")
+        if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+            raise ValidationError({"ids": ["Send the section ids in their new order."]})
+        sections = {s.pk: s for s in page.sections.all()}
+        if set(ids) != set(sections):
+            raise ValidationError({"ids": ["The list must contain every section of this page exactly once."]})
+        with transaction.atomic():
+            for position, pk in enumerate(ids, 1):
+                if sections[pk].display_order != position:
+                    PageSection.objects.filter(pk=pk).update(display_order=position)
+            record(request, AuditLog.Action.UPDATE, self.get_resource_name(), page, {"section_order": ids})
+        qs = self.get_queryset().filter(page=page).order_by("display_order", "id")
+        return Response(self.get_serializer(qs, many=True).data)
+
+
+class InterfaceTextAdminView(APIView):
+    """
+    Interface wording (button labels, empty states, form labels, messages).
+
+    GET returns the edited wording; PUT ``{"values": {key: text}}`` saves the given keys.
+    Blank text deletes the override so the built-in default shows again. The text is
+    live immediately, so changing it needs pages.publish (like editing a live page).
+    """
+
+    permission_classes = [ResourcePermission]
+    permission_resource = "pages"
+    permission_actions = {"PUT": "publish", "PATCH": "publish"}
+
+    @extend_schema(responses=InterfaceTextSerializer)
+    def get(self, request):
+        return Response({"values": interface_text_map()})
+
+    @extend_schema(request=InterfaceTextSerializer, responses=InterfaceTextSerializer)
+    def put(self, request):
+        serializer = InterfaceTextSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data["values"]
+        existing = {t.key: t for t in InterfaceText.objects.filter(key__in=list(values))}
+        changed: dict[str, str] = {}
+        with transaction.atomic():
+            for key, text in values.items():
+                current = existing.get(key)
+                if not text.strip():
+                    if current:
+                        current.delete()
+                        changed[key] = "(default)"
+                elif current is None:
+                    InterfaceText.objects.create(key=key, value=text)
+                    changed[key] = text[:200]
+                elif current.value != text:
+                    current.value = text
+                    current.save(update_fields=["value", "updated_at"])
+                    changed[key] = text[:200]
+            if changed:
+                record(request, AuditLog.Action.UPDATE, "interface-text", None, changed)
+        return Response({"values": interface_text_map()}, status=http_status.HTTP_200_OK)
+
+    patch = put
+
+
+class ImageSlotAdminView(APIView):
+    """
+    Replacement images for fixed visual locations of the site.
+
+    GET returns ``{"slots": {key: {image, mobile_image}}}``; PUT one slot
+    ``{"key", "image", "mobile_image"}`` (media ids). Clearing both restores the
+    built-in default. Images are live immediately, so saving needs pages.publish.
+    """
+
+    permission_classes = [ResourcePermission]
+    permission_resource = "pages"
+    permission_actions = {"PUT": "publish", "PATCH": "publish"}
+
+    def get(self, request):
+        return Response({"slots": image_slot_map()})
+
+    @extend_schema(request=ImageSlotSerializer)
+    def put(self, request):
+        serializer = ImageSlotSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        key = data["key"]
+        image, mobile = data.get("image"), data.get("mobile_image")
+        fit, position = data.get("fit", ""), data.get("position", "")
+        with transaction.atomic():
+            slot = ImageSlot.objects.filter(key=key).first()
+            if image is None and mobile is None and not fit and not position:
+                if slot:
+                    slot.delete()
+                    record(request, AuditLog.Action.UPDATE, "image-slot", None, {key: "(default)"})
+            else:
+                if slot is None:
+                    slot = ImageSlot(key=key)
+                slot.image, slot.mobile_image, slot.fit, slot.position = image, mobile, fit, position
+                slot.save()
+                record(request, AuditLog.Action.UPDATE, "image-slot", None, {
+                    key: f"image={getattr(image, 'pk', None)} mobile={getattr(mobile, 'pk', None)} fit={fit or 'default'} position={position or 'default'}",
+                })
+        return Response({"slots": image_slot_map()})
+
+    patch = put
 
 
 class FAQAdminViewSet(CmsModelViewSet):

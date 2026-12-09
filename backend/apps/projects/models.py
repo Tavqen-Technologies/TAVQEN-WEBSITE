@@ -4,7 +4,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from apps.core.models import PublishableModel, SeoFieldsMixin, SluggedMixin, TimeStampedModel
-from apps.core.validators import validate_string_list
+from apps.core.validators import validate_string_list, validate_value_label_list
 from apps.media_library.models import MediaAsset
 
 
@@ -52,6 +52,11 @@ class Project(SluggedMixin, PublishableModel, SeoFieldsMixin):
     repository_url = models.URLField(blank=True)
     cover = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     is_featured = models.BooleanField(default=False, db_index=True)
+    # Redesign additions (all optional).
+    short_title = models.CharField(max_length=60, blank=True, help_text="Short label for project selectors.")
+    impact = models.TextField(blank=True, help_text="Key impact statement. Only verified outcomes.")
+    stats = models.JSONField(default=list, blank=True, validators=[validate_value_label_list])
+    accent_color = models.CharField(max_length=7, blank=True, help_text="#RRGGBB accent for this project.")
 
     class Meta(PublishableModel.Meta):
         indexes = [models.Index(fields=["status", "is_featured", "display_order"])]

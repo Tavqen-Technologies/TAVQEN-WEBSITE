@@ -17,7 +17,7 @@ from .serializers import (
 
 
 class PublicProductViewSet(PublicReadOnlyViewSet):
-    queryset = Product.objects.select_related("category", "logo", "cover").order_by("display_order", "name")
+    queryset = Product.objects.select_related("category", "logo", "cover").prefetch_related("screenshots__media").order_by("display_order", "name")
     filterset_fields = {"lifecycle": ["exact"], "category__slug": ["exact"], "is_featured": ["exact"]}
     search_fields = ["name", "tagline", "summary", "description"]
     ordering_fields = ["display_order", "name", "published_at"]

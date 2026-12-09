@@ -17,7 +17,8 @@ from apps.audit.services import record
 from apps.cms.models import SiteSettings
 from apps.core.access import ResourcePermission
 from apps.core.throttles import SubmissionThrottle
-from apps.core.utils import client_ip, notify
+from apps.core.utils import client_ip
+from apps.mailer import service as mailer
 from apps.core.viewsets import CmsModelViewSet, PublicReadOnlyViewSet
 
 from .models import JobApplication, JobOpening
@@ -69,18 +70,22 @@ class ApplicationCreateView(mixins.CreateModelMixin, viewsets.GenericViewSet):
 def _notify_application(app: JobApplication) -> None:
     site = SiteSettings.load()
     team = settings.NOTIFY_EMAILS or [e for e in [site.careers_email, site.contact_email] if e]
-    notify(
-        f"New application: {app.position} - {app.name}",
-        f"A new application was received.\n\nPosition: {app.position}\nName: {app.name}\n"
-        f"Email: {app.email}\nReview it in the CMS: {settings.SITE_URL}/admin/applications/{app.pk}\n",
-        team,
+    reference = f"APP-{app.pk:05d}"
+    # The résumé is never attached: it stays in private storage behind the CMS permission check.
+    mailer.send(
+        kind="application_team_alert", to=team, subject=f"New application: {app.position} - {app.name} ({reference})",
+        template="mailer/staff_alert",
+        context={"label": "Careers", "heading": f"New application for {app.position}",
+                 "rows": [("Reference", reference), ("Position", app.position), ("Name", app.name), ("Email", app.email)],
+                 "cta_url": f"{settings.SITE_URL}/admin/applications/{app.pk}", "cta_label": "Review the application"},
+        reply_to=app.email, idempotency_key=f"application-team:{app.pk}", related=app,
     )
-    notify(
-        f"We received your application - {site.site_name}",
-        f"Hi {app.name},\n\nThank you for applying for {app.position} at {site.site_name}. "
-        "We have received your application and will review it carefully. If your profile matches "
-        f"the role, we'll be in touch.\n\n- {site.site_name}",
-        [app.email],
+    mailer.send(
+        kind="application_confirmation", to=app.email, subject=f"We received your application - {site.site_name} ({reference})",
+        template="mailer/application_received",
+        context={"name": app.name, "position": app.position, "reference": reference,
+                 "preheader": f"Thank you for applying for {app.position}. Your reference is {reference}."},
+        reply_to=site.careers_email or None, idempotency_key=f"application-confirmation:{app.pk}", related=app,
     )
 
 

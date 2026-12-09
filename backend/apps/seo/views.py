@@ -772,39 +772,10 @@ LARGE_BYTES = 400 * 1024
 
 
 def _media_usage() -> dict[int, list[dict]]:
-    usage: dict[int, list[dict]] = defaultdict(list)
+    """Kept for existing callers; the media library owns the implementation."""
+    from apps.media_library.usage import media_usage
 
-    def add(mid, label, path, admin_url, field, public):
-        if mid:
-            usage[mid].append({"label": label, "path": path, "admin_url": admin_url, "field": field, "public": public})
-
-    for p in Product.objects.all():
-        pub = p.status == PublicationStatus.PUBLISHED
-        add(p.logo_id, p.name, f"/products/{p.slug}", f"/admin/products/{p.pk}", "Logo", pub)
-        add(p.cover_id, p.name, f"/products/{p.slug}", f"/admin/products/{p.pk}", "Cover", pub)
-    for s in ProductScreenshot.objects.select_related("product"):
-        add(s.media_id, s.product.name, f"/products/{s.product.slug}", f"/admin/products/{s.product_id}", "Screenshot", s.product.status == PublicationStatus.PUBLISHED)
-    for p in Project.objects.all():
-        add(p.cover_id, p.title, f"/projects/{p.slug}", f"/admin/projects/{p.pk}", "Cover", p.status == PublicationStatus.PUBLISHED)
-    for g in ProjectImage.objects.select_related("project"):
-        add(g.media_id, g.project.title, f"/projects/{g.project.slug}", f"/admin/projects/{g.project_id}", "Gallery", g.project.status == PublicationStatus.PUBLISHED)
-    for pg in PageContent.objects.all():
-        add(pg.og_image_id, pg.title, engine.PAGE_KEY_ROUTES.get(pg.key, ""), f"/admin/pages/{pg.pk}", "Social image", pg.status == PublicationStatus.PUBLISHED)
-    for s in PageSection.objects.select_related("page"):
-        add(s.image_id, f"{s.page.title} · {s.key}", engine.PAGE_KEY_ROUTES.get(s.page.key, ""), f"/admin/pages/{s.page_id}", "Section image",
-            s.page.status == PublicationStatus.PUBLISHED and s.is_visible)
-    for t in TeamMember.objects.all():
-        add(t.photo_id, t.name, "/about", f"/admin/team/{t.pk}", "Team photo", t.status == PublicationStatus.PUBLISHED)
-    for svc in Service.objects.all():
-        add(svc.image_id, svc.title, "/what-we-build", f"/admin/services/{svc.pk}", "Service image", svc.status == PublicationStatus.PUBLISHED)
-    site = SiteSettings.load()
-    add(site.default_og_image_id, "Site default", "*", "/admin/seo/settings", "Default social image", True)
-    g = SEOGlobalSettings.load()
-    add(g.organization_logo_id, "Organization", "/", "/admin/seo/settings", "Organization logo", True)
-    for r in SEOSettings.objects.all():
-        add(r.og_image_id, r.path, r.path, f"/admin/seo/pages/edit?path={r.path}", "SEO social image", bool(r.live))
-        add(r.twitter_image_id, r.path, r.path, f"/admin/seo/pages/edit?path={r.path}", "SEO X image", bool(r.live))
-    return usage
+    return media_usage()
 
 
 class ImageSEOView(APIView):

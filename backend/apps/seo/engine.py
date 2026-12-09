@@ -41,9 +41,12 @@ ROUTE_PAGE_KEYS = {
     "/contact": "contact",
 }
 PAGE_KEY_ROUTES = {v: k for k, v in ROUTE_PAGE_KEYS.items()}
-DETAIL_PREFIXES = {"products": "product", "projects": "project", "careers": "job", "legal": "legal"}
+DETAIL_PREFIXES = {"products": "product", "projects": "project", "careers": "job", "legal": "legal", "what-we-build": "service"}
+# Service detail pages live under the existing services page, so its URL is preserved.
+SERVICE_PREFIX = "/what-we-build/"
 KIND_LABELS = {
-    "page": "Page", "product": "Product", "project": "Project", "job": "Job opening", "legal": "Legal page", "custom": "Custom path",
+    "page": "Page", "service": "Service", "product": "Product", "project": "Project", "job": "Job opening", "legal": "Legal page",
+    "custom": "Custom path",
 }
 # Paths that are never public content and are always noindex.
 PRIVATE_PREFIXES = ("/admin", "/api", "/django-admin", "/static", "/media", "/client/", "/proposal/")
@@ -100,10 +103,24 @@ def _page_entry(page: PageContent) -> Entry:
     title, tsrc = _first((page.seo_title, "Page SEO title field"), (page.title if page.key != "home" else "", "Page title"))
     desc, dsrc = _first((page.seo_description, "Page SEO description field"), (page.hero_subtitle, "Hero subtitle"))
     images = [s.image for s in page.sections.all() if s.is_visible and s.image_id]
+    images += [m.media for s in page.sections.all() if s.is_visible for m in s.media_items.all()]
+    h1 = " ".join(x for x in (page.hero_title, page.hero_highlight) if x).strip()
     return Entry(
         path=path, kind="page", label=page.title, status=page.status, obj=page, admin_url=f"/admin/pages/{page.pk}",
         updated_at=page.updated_at, default_title=title, default_title_source=tsrc, default_description=desc,
-        default_description_source=dsrc, default_image=page.og_image, h1=page.hero_title, slug=page.key, images=images,
+        default_description_source=dsrc, default_image=page.og_image, h1=h1, slug=page.key, images=images,
+    )
+
+
+def _service_entry(s: Service) -> Entry:
+    title, tsrc = _first((s.seo_title, "Service SEO title field"), (s.title, "Service title"))
+    desc, dsrc = _first(
+        (s.seo_description, "Service SEO description field"), (s.summary, "Service summary"), (s.tagline, "Service tagline"),
+    )
+    return Entry(
+        path=f"{SERVICE_PREFIX}{s.slug}", kind="service", label=s.title, status=s.status, obj=s, admin_url=f"/admin/services/{s.pk}",
+        updated_at=s.updated_at, default_title=title, default_title_source=tsrc, default_description=desc,
+        default_description_source=dsrc, default_image=s.image, h1=s.title, slug=s.slug, images=[s.image] if s.image_id else [],
     )
 
 
@@ -150,7 +167,7 @@ def _legal_entry(lp: LegalPage) -> Entry:
 
 
 def _pages_qs():
-    return PageContent.objects.select_related("og_image").prefetch_related("sections__image")
+    return PageContent.objects.select_related("og_image").prefetch_related("sections__image", "sections__media_items__media")
 
 
 def _products_qs():
@@ -164,6 +181,7 @@ def _projects_qs():
 def build_inventory(include_custom: bool = True) -> list[Entry]:
     entries = [_page_entry(p) for p in _pages_qs() if p.key in PAGE_KEY_ROUTES]
     entries.sort(key=lambda e: list(ROUTE_PAGE_KEYS).index(e.path))
+    entries += [_service_entry(s) for s in Service.objects.select_related("image")]
     entries += [_product_entry(p) for p in _products_qs()]
     entries += [_project_entry(p) for p in _projects_qs()]
     entries += [_job_entry(j) for j in JobOpening.objects.all()]
@@ -182,10 +200,13 @@ def entry_for_path(path: str) -> Entry | None:
     if key:
         page = _pages_qs().filter(key=key).first()
         return _page_entry(page) if page else None
-    m = re.match(r"^/(products|projects|careers|legal)/([\w-]+)$", path)
+    m = re.match(r"^/(products|projects|careers|legal|what-we-build)/([\w-]+)$", path)
     if not m:
         return None
     section, slug = m.groups()
+    if section == "what-we-build":
+        obj = Service.objects.select_related("image").filter(slug=slug).first()
+        return _service_entry(obj) if obj else None
     if section == "products":
         obj = _products_qs().filter(slug=slug).first()
         return _product_entry(obj) if obj else None
@@ -391,7 +412,10 @@ def organization_schema(ctx: Context) -> dict:
 
 def _breadcrumbs(entry: Entry, ctx: Context) -> dict:
     base = ctx.base
-    parents = {"product": ("Products", "/products"), "project": ("Projects", "/projects"), "job": ("Careers", "/careers")}
+    parents = {
+        "product": ("Products", "/products"), "project": ("Projects", "/projects"), "job": ("Careers", "/careers"),
+        "service": ("Services", "/what-we-build"),
+    }
     items = [("Home", f"{base}/")]
     if entry.kind in parents:
         name, p = parents[entry.kind]
@@ -422,7 +446,7 @@ def auto_schema(entry: Entry, meta: dict, ctx: Context) -> list[dict]:
     }
     if meta["description"]:
         webpage["description"] = meta["description"]
-    if entry.kind in {"page", "project", "legal"}:
+    if entry.kind in {"page", "project", "legal", "service"}:
         blocks.append(webpage)
     if entry.kind != "page":
         blocks.append(_breadcrumbs(entry, ctx))
@@ -444,6 +468,18 @@ def auto_schema(entry: Entry, meta: dict, ctx: Context) -> list[dict]:
         if img:
             app["image"] = absolute(base, media_url(img))
         blocks.insert(0, app)
+    elif entry.kind == "service":
+        svc: dict[str, Any] = {
+            "@type": "Service", "name": obj.title, "url": meta["canonical"],
+            "provider": {"@type": "Organization", "name": ctx.g.organization_name or ctx.site.site_name, "url": f"{base}/"},
+        }
+        if obj.summary or obj.tagline:
+            svc["description"] = obj.summary or obj.tagline
+        if obj.badge:
+            svc["serviceType"] = obj.badge
+        if obj.image_id:
+            svc["image"] = absolute(base, media_url(obj.image))
+        blocks.insert(0, svc)
     elif entry.kind == "job":
         job: dict[str, Any] = {
             "@type": "JobPosting", "title": obj.title,
@@ -562,7 +598,7 @@ def sitemap_entries(inventory: list[Entry] | None = None, ctx: Context | None = 
     lives = {r.path: (r.live or {}) for r in SEOSettings.objects.only("path", "live")}
     redirects = active_redirect_sources()
     type_enabled = {
-        "page": True, "product": g.sitemap_include_products, "project": g.sitemap_include_projects,
+        "page": True, "service": True, "product": g.sitemap_include_products, "project": g.sitemap_include_projects,
         "job": g.sitemap_include_jobs, "legal": g.sitemap_include_legal, "custom": False,
     }
     included, excluded = [], []
@@ -649,10 +685,17 @@ def link_graph(inventory: list[Entry], ctx: Context | None = None) -> dict:
             for link in s.product_links.all():
                 if link.product.status == PublicationStatus.PUBLISHED:
                     add(src, page.title, f"/products/{link.product.slug}", f"Section {s.key}", f"/admin/pages/{page.pk}")
-    listing = {"product": "/products", "project": "/projects", "job": "/careers"}
+    listing = {"product": "/products", "project": "/projects", "job": "/careers", "service": "/what-we-build"}
     for e in inventory:
         if e.public and e.kind in listing and listing[e.kind] in public:
             add(listing[e.kind], by_path[listing[e.kind]].label, e.path, "Listing", by_path[listing[e.kind]].admin_url)
+    for svc in Service.objects.published().prefetch_related("related_services"):
+        for rs in svc.related_services.all():
+            if rs.status == PublicationStatus.PUBLISHED:
+                add(f"{SERVICE_PREFIX}{svc.slug}", svc.title, f"{SERVICE_PREFIX}{rs.slug}", "Related services", f"/admin/services/{svc.pk}")
+    if "/" in public:
+        for svc in Service.objects.published()[:12]:
+            add("/", "Home", f"{SERVICE_PREFIX}{svc.slug}", "Services", f"/admin/services/{svc.pk}")
     for p in Product.objects.published().prefetch_related("related_products"):
         for rp in p.related_products.all():
             if rp.status == PublicationStatus.PUBLISHED:
@@ -664,7 +707,7 @@ def link_graph(inventory: list[Entry], ctx: Context | None = None) -> dict:
         for svc in Service.objects.published().prefetch_related("related_projects"):
             for pr in svc.related_projects.all():
                 if pr.status == PublicationStatus.PUBLISHED:
-                    add("/what-we-build", "What We Build", f"/projects/{pr.slug}", f"Service: {svc.title}", f"/admin/services/{svc.pk}")
+                    add("/what-we-build", "Services", f"/projects/{pr.slug}", f"Service: {svc.title}", f"/admin/services/{svc.pk}")
     for lp in LegalPage.objects.published():
         for url in MD_LINK.findall(lp.body or ""):
             add(f"/legal/{lp.slug}", lp.title, url, "Legal text", f"/admin/legal/{lp.pk}")
@@ -707,9 +750,14 @@ def related_suggestions(entry: Entry, inventory: list[Entry]) -> list[dict]:
                 push(f"/projects/{p.slug}", "Same project category")
         for svc in obj.services.all():
             push("/what-we-build", f"Delivered under the service “{svc.title}”")
+    elif entry.kind == "service" and obj is not None:
+        for rs in obj.related_services.all():
+            push(f"{SERVICE_PREFIX}{rs.slug}", "Marked as a related service")
+        for pr in obj.related_projects.all():
+            push(f"/projects/{pr.slug}", "Related project")
     elif entry.kind == "job":
         push("/careers", "Careers overview")
         push("/about", "Company background for applicants")
-    if entry.kind in {"product", "project"}:
+    if entry.kind in {"product", "project", "service"}:
         push("/contact", "Next step for interested visitors")
     return out

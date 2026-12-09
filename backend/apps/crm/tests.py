@@ -371,6 +371,8 @@ class PermissionBoundaryTests(TestCase):
             "id", "inquiry_type", "inquiry_type_label", "name", "email", "phone", "company", "project_type",
             "project_type_label", "description", "budget_range", "timeline", "reference_url", "preferred_contact",
             "status", "internal_notes", "ip_address", "created_at", "updated_at",
+            # Phase 3: all services the visitor selected (their own submission, not CRM data).
+            "services", "services_labels",
         })
         self.assertNotIn("Private call notes", str(body))
         for user in (self.editor, self.client_user):

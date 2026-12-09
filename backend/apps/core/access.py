@@ -130,6 +130,8 @@ RESOURCES: dict[str, Resource] = {
     # System
     "site_settings": Resource("Site settings", "system", ("view", "manage_settings")),
     "audit_log": Resource("Audit log", "system", ("view",)),
+    "email_log": Resource("Email delivery log", "system", ("view", "manage_settings"),
+                          "Recipients, subjects and delivery status of emails the system sent. Manage settings = edit the suppression list."),
     "users": Resource("Staff & permissions", "system", ("manage",), "Administrators only; cannot be granted."),
 }
 
