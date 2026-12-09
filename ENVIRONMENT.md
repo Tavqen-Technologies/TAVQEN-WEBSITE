@@ -41,11 +41,22 @@ The backend reads variables from the process environment and, if present, `backe
 
 ## Email (optional)
 
-If `EMAIL_HOST` is empty, notifications are skipped and everything else works (submissions are still stored).
+Setup, DNS plan and operations: [docs/EMAIL.md](docs/EMAIL.md). With no provider configured nothing is sent, each attempt is logged as `skipped`, and everything else works (submissions are still stored).
 
 | Variable | Default |
 | --- | --- |
-| `EMAIL_HOST` | empty (disabled) |
+| `EMAIL_PROVIDER` | empty → `smtp` if `EMAIL_HOST` is set, else `none`. Values: `gmail` (current plan), `ses`, `smtp`, `console`, `none` |
+| `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | `gmail`: the Gmail address and a 16-letter Google app password (never the account password) |
+| `EMAIL_DAILY_LIMIT` | `300` with `gmail`, otherwise `0` (no limit) |
+| `AWS_SES_REGION` | empty. SES credentials come from the EC2 instance role, never from this file |
+| `SES_CONFIGURATION_SET` | empty |
+| `SES_SNS_TOPIC_ARN` | empty → the delivery webhook answers 404 |
+| `EMAIL_REPLY_TO` | empty |
+| `EMAIL_MAX_ATTACHMENT_BYTES` | `7340032` |
+| `PASSWORD_RESET_TIMEOUT` | `7200` (seconds) |
+| `NUM_PROXIES` | `1` in production (trusted proxies in front of the app; used for rate limiting) |
+| `CACHE_DIR` | empty → per-process memory cache. Set in production so rate limits are shared by all workers |
+| `EMAIL_HOST` | empty (SMTP only) |
 | `EMAIL_PORT` | `587` |
 | `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | |
 | `EMAIL_USE_TLS` / `EMAIL_USE_SSL` | `true` / `false` |
