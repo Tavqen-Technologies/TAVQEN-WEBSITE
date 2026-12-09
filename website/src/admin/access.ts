@@ -14,6 +14,8 @@ const CLIENT_VIEW = [
 
 export const SCREEN_NEEDS: Record<string, Need> = {
   '/admin/pages': 'pages.view',
+  '/admin/interface-text': 'pages.view',
+  '/admin/images': 'pages.view',
   '/admin/services': 'services.view',
   '/admin/team': 'team.view',
   '/admin/faqs': 'faqs.view',
@@ -61,6 +63,7 @@ export const SCREEN_NEEDS: Record<string, Need> = {
   '/admin/settings': 'site_settings.view',
   '/admin/users': 'users.manage',
   '/admin/audit-log': 'audit_log.view',
+  '/admin/email-log': 'email_log.view',
 }
 
 /** The requirement for an admin path (exact screen, else its closest listed parent). */

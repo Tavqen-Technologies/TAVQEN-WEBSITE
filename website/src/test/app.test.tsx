@@ -23,7 +23,7 @@ describe('routing', () => {
     ['/careers', 'careers'],
     ['/contact', 'contact'],
   ]
-  it.each(routes)('renders %s with its own scene and hero', async (path, key) => {
+  it.each(routes)('renders %s with the redesigned hero and no 3D scene', async (path, key) => {
     mockApi({
       ...base,
       [`GET /api/v1/pages/${key}/`]: page(key, key === 'home' ? { services: [], featured_products: [], featured_projects: [] } : {}),
@@ -36,10 +36,9 @@ describe('routing', () => {
     })
     renderRoute(path)
     expect(await screen.findByRole('heading', { level: 1, name: `Hero ${key}` })).toBeInTheDocument()
-    const scene = document.querySelector('[data-testid^="scene-"]') as HTMLElement
-    expect(scene).toBeTruthy()
-    // jsdom has no WebGL → static fallback must be shown
-    expect(scene.dataset.sceneState).toBe('fallback')
+    // Phase 3: public pages use the redesign (scoped by .tq-site) and no longer mount WebGL scenes.
+    expect(document.querySelector('.tq-site')).toBeTruthy()
+    expect(document.querySelector('[data-testid^="scene-"]')).toBeNull()
   })
 
   it('shows the 404 page for unknown routes', async () => {
@@ -84,7 +83,8 @@ describe('products', () => {
       'GET /api/v1/products/': (url: URL) => paginated(url.searchParams.get('search') === 'zzz' ? [] : [product()]),
     })
     renderRoute('/products')
-    expect(await screen.findByRole('link', { name: 'Tavqen Notes' })).toHaveAttribute('href', '/products/tavqen-notes')
+    expect(await screen.findByRole('heading', { name: 'Tavqen Notes' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /View Product/ }).some((a) => a.getAttribute('href') === '/products/tavqen-notes')).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Coming Soon' }))
     await waitFor(() => expect(calls.some((c) => c.url.searchParams.get('lifecycle') === 'coming_soon')).toBe(true))
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search products' }), 'zzz')
@@ -132,7 +132,8 @@ describe('projects', () => {
       ]),
     })
     renderRoute('/projects')
-    expect(await screen.findByRole('link', { name: 'Atlas' })).toBeInTheDocument()
+    const cards = await screen.findAllByRole('link', { name: /Atlas/ })
+    expect(cards.some((a) => a.getAttribute('href') === '/projects/atlas')).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Experimental' }))
     await waitFor(() => expect(calls.some((c) => c.url.searchParams.get('kind') === 'experimental')).toBe(true))
   })
@@ -155,15 +156,18 @@ describe('forms', () => {
     const form = await screen.findByRole('form', { name: /project inquiry/i })
     await userEvent.click(within(form).getByRole('button', { name: /send message/i }))
     expect(await within(form).findByText('Please enter your name.')).toBeInTheDocument()
-    expect(within(form).getByText('Select the type of project.')).toBeInTheDocument()
+    expect(within(form).getByText('Select at least one service.')).toBeInTheDocument()
+    // No service is preselected
+    expect(within(form).getByRole('checkbox', { name: /Web application/ })).not.toBeChecked()
 
     await userEvent.type(within(form).getByLabelText(/^Name/), 'Ada Lovelace')
     await userEvent.type(within(form).getByLabelText(/^Email/), 'ada@example.com')
-    await userEvent.selectOptions(within(form).getByLabelText(/^Project type/), 'web')
+    await userEvent.click(within(form).getByRole('checkbox', { name: /Web application/ }))
+    await userEvent.click(within(form).getByRole('checkbox', { name: /AI solutions & automation/ }))
     await userEvent.type(within(form).getByLabelText(/^Project description/), 'We need a customer portal with integrations.')
     await userEvent.click(within(form).getByRole('button', { name: /send message/i }))
     expect(await screen.findByTestId('inquiry-success')).toHaveTextContent('INQ-00001')
-    expect(body).toMatchObject({ name: 'Ada Lovelace', project_type: 'web', inquiry_type: 'project', website: '' })
+    expect(body).toMatchObject({ name: 'Ada Lovelace', project_type: 'web', services: ['web', 'ai'], inquiry_type: 'project', website: '' })
   })
 
   it('maps server field errors onto the inquiry form', async () => {
@@ -243,7 +247,7 @@ describe('admin', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument()
     expect(screen.getByText('Published products').nextSibling).toHaveTextContent('1')
     const nav = screen.getByRole('navigation', { name: 'CMS' })
-    await userEvent.click(within(nav).getByRole('button', { name: 'Inbox & careers' })) // categories start collapsed
+    await userEvent.click(within(nav).getByRole('button', { name: 'Inbox' })) // categories start collapsed
     expect(within(nav).getByRole('link', { name: 'Inquiries' })).toBeInTheDocument()
     await userEvent.click(within(nav).getByRole('button', { name: 'System' }))
     expect(within(nav).getByRole('link', { name: 'Staff & permissions' })).toBeInTheDocument() // admins manage staff

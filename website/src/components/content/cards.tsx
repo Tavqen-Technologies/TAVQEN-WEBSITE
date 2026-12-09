@@ -1,25 +1,59 @@
 import { motion } from 'framer-motion'
+import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useCoarsePointer, useReducedMotion } from '../../lib/hooks'
+import { useSiteSettings } from '../../lib/queries'
 import type { JobSummary, Lifecycle, Media, ProductSummary, ProjectKind, ProjectSummary, TeamMember } from '../../lib/types'
 import { Badge, type BadgeTone } from '../ui/States'
 import { Icon } from '../ui/Icon'
 import { SocialLinks } from '../ui/SocialIcon'
 import { TagList } from './blocks'
 
-export function MediaImage({ media, className = '', sizes, eager }: { media: Media | null | undefined; className?: string; sizes?: string; eager?: boolean }) {
+/**
+ * A media-library picture. If it fails to load, the site's fallback image is shown
+ * instead (Admin → Website images → Fallback image); if that is missing or fails
+ * too, nothing is rendered, so visitors never see a broken-image icon. Pass
+ * `onFail` to render your own default instead (image slots use their built-in art).
+ */
+export function MediaImage({
+  media,
+  className = '',
+  sizes,
+  eager,
+  onFail,
+  style,
+}: {
+  media: Media | null | undefined
+  className?: string
+  style?: CSSProperties
+  sizes?: string
+  eager?: boolean
+  onFail?: () => void
+}) {
+  const { data: site } = useSiteSettings()
+  const [failed, setFailed] = useState<string[]>([])
   if (!media) return null
+  const fallback = site?.fallback_image
+  const candidates = onFail ? [media] : [media, ...(fallback?.url && fallback.url !== media.url ? [fallback] : [])]
+  const current = candidates.find((m) => !failed.includes(m.url))
+  if (!current) return null
   return (
     <img
-      src={media.url}
+      key={current.url}
+      src={current.url}
       alt={media.alt_text || ''}
-      width={media.width ?? undefined}
-      height={media.height ?? undefined}
+      width={current.width ?? undefined}
+      height={current.height ?? undefined}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       sizes={sizes}
       className={className}
+      style={style}
+      onError={() => {
+        setFailed((f) => [...f, current.url])
+        if (onFail && current === media) onFail()
+      }}
     />
   )
 }

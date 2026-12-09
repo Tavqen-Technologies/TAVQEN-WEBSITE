@@ -11,7 +11,10 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5174',
     trace: 'retain-on-failure',
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    // No forced software GPU here: SwiftShader made headless Chromium stall for minutes on
+    // ordinary pages (e.g. the client proposal page sat on "Loading proposal" for 125-158 s
+    // in crm.spec while the API answered in <100 ms). Specs that need WebGL opt in with
+    // `test.use({ launchOptions: SWIFTSHADER })` from e2e/helpers.ts.
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: /responsive.spec.ts/ },

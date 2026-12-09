@@ -32,6 +32,8 @@ const env = {
   THROTTLE_LOGIN: '1000/hour',
   THROTTLE_CLIENT_LOGIN: '1000/hour',
   THROTTLE_CLIENT_INVITATION: '1000/hour',
+  // The responsive matrix loads every public route at six widths from one IP.
+  THROTTLE_ANON: '100000/hour',
 }
 const run = (...args) => execFileSync(python, ['manage.py', ...args], { cwd: backend, env, stdio: 'inherit' })
 run('migrate', '--noinput', '-v', '0')

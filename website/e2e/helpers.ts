@@ -21,3 +21,9 @@ export async function apiLogin(request: APIRequestContext, who = ADMIN) {
   const after = await request.storageState()
   return after.cookies.find((c) => c.name === 'csrftoken')?.value ?? ''
 }
+
+/**
+ * Software WebGL for specs that assert real 3D canvases. Opt-in only (see
+ * playwright.config.ts): forcing it globally stalled unrelated pages for minutes.
+ */
+export const SWIFTSHADER = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }

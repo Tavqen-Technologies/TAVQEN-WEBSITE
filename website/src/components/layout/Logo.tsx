@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { MARK_PATHS, MARK_VIEWBOX, markFills, type MarkTone } from '../../lib/brand'
+import { useSiteSettings } from '../../lib/queries'
 
 /** The Tavqen TQ symbol as inline SVG (crisp at any size, no request). */
 export function LogoMark({ size = 32, tone = 'color-light', className = '', title }: { size?: number; tone?: MarkTone; className?: string; title?: string }) {
@@ -48,4 +50,15 @@ export function Logo({ name = 'Tavqen', tone = 'color-light' }: { name?: string;
       <Wordmark tone={tone} name={name} />
     </Link>
   )
+}
+
+/**
+ * The square brand mark from Admin → Site settings → Brand images, or `fallback`
+ * (the built-in mark) while none is uploaded. Decorative: empty alt.
+ */
+export function BrandMark({ size, className = '', fallback }: { size: number; className?: string; fallback: ReactNode }) {
+  const { data: site } = useSiteSettings()
+  const media = site?.brand_mark
+  if (!media?.url) return <>{fallback}</>
+  return <img src={media.url} alt="" width={size} height={size} className={`object-contain ${className}`} style={{ width: size, height: size }} />
 }

@@ -23,6 +23,7 @@ export const ADMIN_GRANTS: string[] = [
   ...codes('seo', ['view', 'edit', 'publish', 'export', 'manage_settings']),
   ...codes('site_settings', ['view', 'manage_settings']),
   'audit_log.view',
+  'email_log.view', 'email_log.manage_settings',
   'users.manage',
 ]
 

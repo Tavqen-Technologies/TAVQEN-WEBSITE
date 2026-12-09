@@ -19,6 +19,22 @@ export interface Media {
 export interface ListItem {
   title: string
   description?: string
+  /** Optional extra keys used by redesigned sections (set in the CMS items editor). */
+  icon?: string
+  tag?: string
+  tagline?: string
+  badge?: string
+  category?: string
+  eyebrow?: string
+  url?: string
+  points?: string[]
+  tags?: string[]
+  benefit?: string
+}
+
+export interface StatItem {
+  value: string
+  label: string
 }
 
 export interface LinkItem {
@@ -35,14 +51,26 @@ export interface PageSection {
   items: ListItem[]
   cta_label: string
   cta_url: string
+  highlight?: string
+  secondary_label?: string
+  secondary_url?: string
+  note?: string
   image: Media | null
+  /** Optional small-screen version of `image`. */
+  mobile_image?: Media | null
+  media?: GalleryItem[]
+  /** '' = placed by the page's own design; otherwise one of the approved reusable layouts. */
+  layout?: SectionLayout
 }
+
+export type SectionLayout = '' | 'text' | 'image_text' | 'text_image' | 'cards' | 'stats' | 'steps' | 'gallery' | 'logos' | 'faq' | 'cta'
 
 export interface PageContent {
   key: string
   title: string
   hero_eyebrow: string
   hero_title: string
+  hero_highlight?: string
   hero_subtitle: string
   hero_cta_label: string
   hero_cta_url: string
@@ -73,6 +101,21 @@ export interface SiteSettings {
   default_seo_description: string
   default_og_image: Media | null
   accepting_projects: boolean
+  whatsapp_number?: string
+  office_hours?: string
+  availability_text?: string
+  /** Registered legal name from SEO settings; empty until verified by the owner. */
+  legal_name?: string
+  /** Replaceable brand imagery; null = the built-in brand files. */
+  header_logo?: Media | null
+  footer_logo?: Media | null
+  brand_mark?: Media | null
+  /** Shown where a product, project or service has no image of its own. */
+  fallback_image?: Media | null
+  /** Interface wording edited in the CMS (see lib/uiText.ts). */
+  ui_text?: Record<string, string>
+  /** Replacement pictures for fixed visual locations (lib/imageSlots.ts). */
+  image_slots?: Record<string, { image: Media | null; mobile_image: Media | null; fit?: '' | 'cover' | 'contain' | 'natural'; position?: string }>
 }
 
 export interface NavItem {
@@ -82,6 +125,7 @@ export interface NavItem {
   location: 'header' | 'footer' | 'legal'
   group: string
   open_in_new_tab: boolean
+  badge?: string
 }
 
 export interface Navigation {
@@ -118,6 +162,7 @@ export interface ProductSummary {
   cover: Media | null
   accent_color: string
   is_featured: boolean
+  preview_screenshots?: GalleryItem[]
 }
 
 export interface GalleryItem {
@@ -134,6 +179,7 @@ export interface ProductDetail extends ProductSummary {
   downloads: { platform: string; label: string; url: string }[]
   updates: { id: number; title: string; version: string; body: string; released_on: string | null }[]
   related: ProductSummary[]
+  stats?: StatItem[]
   seo_title: string
   seo_description: string
   status: PublicationStatus
@@ -156,6 +202,8 @@ export interface ProjectSummary {
   technologies: string[]
   cover: Media | null
   is_featured: boolean
+  short_title?: string
+  accent_color?: string
 }
 
 export interface ProjectDetail extends ProjectSummary {
@@ -164,6 +212,8 @@ export interface ProjectDetail extends ProjectSummary {
   challenge: string
   solution: string
   results: string
+  impact?: string
+  stats?: StatItem[]
   live_url: string
   repository_url: string
   gallery: GalleryItem[]
@@ -186,6 +236,33 @@ export interface Service {
   technologies: string[]
   deliverables: ListItem[]
   related_projects: ProjectSummary[]
+  display_order: number
+  short_title?: string
+  badge?: string
+  tagline?: string
+  overview?: string
+  challenge?: string
+  solution?: string
+  timeline?: string
+  engagement_model?: string
+  cta_label?: string
+  features?: string[]
+  metrics?: StatItem[]
+  process?: ListItem[]
+  visual_type?: '' | 'mobile' | 'web' | 'ai' | 'software' | 'game'
+  related_services?: ServiceRef[]
+  status?: PublicationStatus
+}
+
+export interface ServiceRef {
+  id: number
+  slug: string
+  title: string
+  short_title: string
+  badge: string
+  tagline: string
+  summary: string
+  icon: string
   display_order: number
 }
 
@@ -214,6 +291,10 @@ export interface JobSummary {
   summary: string
   closes_on: string | null
   published_at: string | null
+  code?: string
+  experience?: string
+  compensation?: string
+  tech_stack?: string[]
 }
 
 export interface JobDetail extends JobSummary {

@@ -6,9 +6,12 @@ import { Spinner } from '../components/ui/States'
 import { AdminLayout } from './AdminLayout'
 import { AuthProvider, useAuth } from './auth'
 import { AccountPage, AuditLogPage, DashboardPage, SettingsPage } from './pages/AdminPages'
+import { EmailLogPage } from './pages/EmailLogPage'
 import { UsersPage } from './pages/StaffPage'
 import { LoginPage, ResetPasswordPage } from './pages/AuthPages'
 import MediaLibraryPage from './pages/MediaLibraryPage'
+import InterfaceTextPage from './pages/InterfaceTextPage'
+import WebsiteImagesPage from './pages/WebsiteImagesPage'
 import { PageEditPage, PagesListPage } from './pages/PagesEditor'
 import { ResourceEditPage } from './pages/ResourceEditPage'
 import { ResourceListPage } from './pages/ResourceListPage'
@@ -75,6 +78,8 @@ export default function AdminApp() {
           <Route path="pages" element={<PagesListPage />} />
           <Route path="pages/:id" element={<PageEditPage />} />
           <Route path="media" element={<MediaLibraryPage />} />
+          <Route path="interface-text" element={<InterfaceTextPage />} />
+          <Route path="images" element={<WebsiteImagesPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="inquiries" element={<InquiryList />} />
@@ -83,6 +88,7 @@ export default function AdminApp() {
           <Route path="applications/:id" element={<ApplicationDetail />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="audit-log" element={<AuditLogPage />} />
+          <Route path="email-log" element={<EmailLogPage />} />
           <Route path="seo" element={<SeoOverviewPage />} />
           <Route path="seo/pages" element={<SeoPagesPage />} />
           <Route path="seo/pages/edit" element={<SeoPageEditor />} />

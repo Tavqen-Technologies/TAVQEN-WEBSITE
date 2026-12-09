@@ -68,6 +68,26 @@ export function DashboardPage() {
           </>
         }
       />
+      {can(user, 'pages.view') && (
+        <nav aria-label="Edit the website" className="mb-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { to: '/admin/pages', icon: 'web', title: 'Edit a page', text: 'Headings, sections, buttons and images of any page.' },
+            { to: '/admin/images', icon: 'design', title: 'Change website images', text: 'Logos, illustrations, backgrounds and default pictures.' },
+            { to: '/admin/media', icon: 'upload', title: 'Media library', text: 'Upload, find and replace images.' },
+            { to: '/admin/interface-text', icon: 'file', title: 'Interface text', text: 'Button labels, form fields and messages.' },
+          ].map((a) => (
+            <Link key={a.to} to={a.to} className="group flex items-start gap-3 rounded-xl border border-line bg-paper p-4 transition-shadow hover:shadow-[var(--shadow-soft)]">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Icon name={a.icon} size={16} />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold group-hover:text-accent">{a.title}</span>
+                <span className="block text-xs text-ink-2">{a.text}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {/* The server only includes figures the user may view. */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {c.products && <Stat label="Published products" value={c.products.published ?? 0} sub={pub('products')} to="/admin/products" />}
@@ -158,7 +178,10 @@ const SETTINGS_FIELDS: FieldDef[] = [
   { name: 'accepting_projects', label: 'Currently accepting new projects', type: 'boolean', section: 'Brand' },
   { name: 'contact_email', label: 'Contact email', type: 'email', section: 'Contact details', help: 'Shown publicly and used for inquiry notifications.' },
   { name: 'careers_email', label: 'Careers email', type: 'email', section: 'Contact details' },
+  { name: 'availability_text', label: 'Availability message', type: 'text', section: 'Brand', help: 'Optional wording for the availability badge, e.g. "Booking projects for next month".' },
   { name: 'phone', label: 'Phone', type: 'text', section: 'Contact details' },
+  { name: 'whatsapp_number', label: 'WhatsApp number', type: 'text', section: 'Contact details', help: 'International format, e.g. +91 98765 43210. Shown on Start a Project.' },
+  { name: 'office_hours', label: 'Office hours', type: 'text', section: 'Contact details', help: 'e.g. "Mon–Fri, 10:00–18:00 IST".' },
   { name: 'address', label: 'Business address', type: 'textarea', wide: true, section: 'Contact details', help: 'Only publish a verified address.' },
   { name: 'social_links', label: 'Social links', type: 'links', wide: true, section: 'Contact details' },
   { name: 'footer_text', label: 'Footer description', type: 'textarea', wide: true, section: 'Footer' },
@@ -182,10 +205,16 @@ export function SettingsPage() {
   }, [s.data])
   const save = useMutation({
     mutationFn: () => {
-      const og = values.default_og_image as { id: number } | null
+      const mediaId = (k: string) => (values[k] as { id: number } | null | undefined)?.id ?? null
+      const { ui_text: _readOnly, ...rest } = values
+      void _readOnly
       return api.patch<Record<string, unknown>>('/admin/settings/', {
-        ...values,
-        default_og_image: og ? og.id : null,
+        ...rest,
+        default_og_image: mediaId('default_og_image'),
+        header_logo: mediaId('header_logo'),
+        footer_logo: mediaId('footer_logo'),
+        brand_mark: mediaId('brand_mark'),
+        fallback_image: mediaId('fallback_image'),
         social_links: ((values.social_links as { url?: string }[]) ?? []).filter((l) => l.url),
       })
     },
@@ -210,8 +239,8 @@ export function SettingsPage() {
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
       <PageHeader
-        title="Site settings"
-        description="Global brand, contact and SEO defaults."
+        title="Brand & contact details"
+        description="Company name, contact details, social links, footer wording and SEO defaults. Logos and default pictures are under Images → Website images."
         actions={canEdit ? <Button type="submit" size="sm" loading={save.isPending}>Save settings</Button> : undefined}
       />
       {!canEdit && <p className="mb-6 rounded-lg border border-line bg-mist px-5 py-3.5 text-sm text-ink-2">Only administrators can change site settings.</p>}

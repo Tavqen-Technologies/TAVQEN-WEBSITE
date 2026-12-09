@@ -274,6 +274,27 @@ describe('public proposal page', () => {
     expect(screen.queryByRole('button', { name: 'Accept proposal' })).not.toBeInTheDocument()
   })
 
+  // Regression (Phase 3, T-1): the e2e journey sends a proposal straight from an inquiry, so
+  // every text section is empty and there are no deliverables, phases or payment schedule.
+  // The page must leave "Loading proposal" and render the document with that shape too.
+  it('renders a minimal proposal (empty sections) and leaves the loading state', async () => {
+    const minimal = {
+      ...doc,
+      title: 'Start a project: Web application',
+      sections: ['project_description', 'scope_of_work', 'technical_approach', 'assumptions', 'client_responsibilities', 'timeline_summary'].map((key) => ({ key, text: '' })),
+      deliverables: [],
+      phases: [],
+      pricing: { ...doc.pricing, taxes: [], tax_total: '0.00', total: '150000.00', payment_schedule: [] },
+      terms_and_conditions: '',
+    }
+    const state = { status: 'VIEWED', can_respond: true, reason: '', link_expires_at: '2026-12-30T00:00:00Z', response: null }
+    mockApi({ 'GET /api/v1/proposal-access/tokmin/': { document: minimal, state } })
+    renderRoute('/proposal/tokmin')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Start a project: Web application' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading proposal')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Accept proposal' })).toBeEnabled()
+  })
+
   it('shows a clear message for invalid links', async () => {
     mockApi({ 'GET /api/v1/proposal-access/bad/': json({ error: { message: 'This proposal link is invalid.', code: 'not_found' } }, 404) })
     renderRoute('/proposal/bad')

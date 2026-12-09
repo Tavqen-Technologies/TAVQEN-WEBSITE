@@ -40,13 +40,13 @@ describe('permission helpers', () => {
 describe('sidebar follows permissions, not teams', () => {
   it('shows a sales team member Sales and the relevant Client Portal links only', async () => {
     const nav = await sidebar('SALES_TEAM', SALES)
-    expect(categories(nav)).toEqual(['Overview', 'Website content', 'Products', 'Portfolio', 'Inbox & careers', 'Sales', 'Client Portal', 'System'])
+    expect(categories(nav)).toEqual(['Overview', 'Website settings', 'Content lists', 'Inbox', 'Sales', 'Client Portal'])
     await userEvent.click(within(nav).getByRole('button', { name: 'Client Portal' }))
     expect(within(nav).getByRole('link', { name: 'Organizations' })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'Support tickets' })).not.toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'Client activity' })).not.toBeInTheDocument()
-    await userEvent.click(within(nav).getByRole('button', { name: 'System' }))
-    expect(within(nav).getByRole('link', { name: 'Site settings' })).toBeInTheDocument()
+    await userEvent.click(within(nav).getByRole('button', { name: 'Website settings' }))
+    expect(within(nav).getByRole('link', { name: 'Brand & contact details' })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'Audit log' })).not.toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'Staff & permissions' })).not.toBeInTheDocument()
   })

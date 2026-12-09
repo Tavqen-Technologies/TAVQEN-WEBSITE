@@ -56,4 +56,25 @@ export const FALLBACK_PAGES: Record<string, PageContent> = {
     'contact', 'Contact', 'Contact', "Let's start a conversation.",
     'Tell us about your project, ask a question or propose a collaboration. Every message is read by our team.',
   ),
+  'not-found': {
+    ...page(
+      'not-found', 'Page not found', 'Error 404', 'This page doesn’t exist.',
+      'The link may be outdated, or the content may have been moved or unpublished. Try one of these instead:',
+      ['Back to home', '/'], ['Start a Project', '/contact'],
+    ),
+    seo_title: 'Page not found',
+    seo_description: '',
+    sections: {
+      links: {
+        key: 'links', eyebrow: '', title: 'Main pages', body: '', cta_label: '', cta_url: '', image: null,
+        items: [
+          { title: 'Services', url: '/what-we-build' },
+          { title: 'Products', url: '/products' },
+          { title: 'Our Work', url: '/projects' },
+          { title: 'Company', url: '/about' },
+          { title: 'Careers', url: '/careers' },
+        ],
+      },
+    },
+  },
 }

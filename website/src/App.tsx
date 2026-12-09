@@ -11,6 +11,7 @@ import HomePage from './pages/public/HomePage'
 
 // Route-level code splitting: every page except Home is its own chunk.
 const WhatWeBuildPage = lazy(() => import('./pages/public/WhatWeBuildPage'))
+const ServiceDetailPage = lazy(() => import('./pages/public/ServiceDetailPage'))
 const ProductsPage = lazy(() => import('./pages/public/ProductsPage'))
 const ProductDetailPage = lazy(() => import('./pages/public/ProductDetailPage'))
 const ProjectsPage = lazy(() => import('./pages/public/ProjectsPage'))
@@ -77,6 +78,7 @@ export function AppRoutes() {
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
         <Route path="what-we-build" element={<WhatWeBuildPage />} />
+        <Route path="what-we-build/:slug" element={<ServiceDetailPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:slug" element={<ProductDetailPage />} />
         <Route path="projects" element={<ProjectsPage />} />

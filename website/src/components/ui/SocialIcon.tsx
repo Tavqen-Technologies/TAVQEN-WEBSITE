@@ -145,7 +145,7 @@ export function BrandIcon({ link, size = 18, mono = false }: { link: SocialLink;
  * Row of brand-icon links. Each has a 40px target, an accessible name
  * ("<owner> on LinkedIn, opens in a new tab") and a small tooltip on hover/focus.
  */
-export function SocialLinks({ links, owner = 'Tavqen Technology', className = '' }: { links: SocialLink[] | undefined | null; owner?: string; className?: string }) {
+export function SocialLinks({ links, owner = 'Tavqen Technology', className = '', round = false }: { links: SocialLink[] | undefined | null; owner?: string; className?: string; round?: boolean }) {
   const usable = usableSocialLinks(links)
   if (!usable.length) return null
   return (
@@ -159,9 +159,13 @@ export function SocialLinks({ links, owner = 'Tavqen Technology', className = ''
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`${owner} on ${name} (opens in a new tab)`}
-              className="peer inline-flex size-10 items-center justify-center rounded-[var(--radius-md)] border border-line bg-paper text-ink-2 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-xs)] motion-reduce:hover:translate-y-0"
+              className={
+                round
+                  ? 'peer inline-flex size-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] transition-all duration-200 hover:scale-105 hover:border-[#0088CC] hover:text-[#007DBC] motion-reduce:hover:scale-100'
+                  : 'peer inline-flex size-10 items-center justify-center rounded-[var(--radius-md)] border border-line bg-paper text-ink-2 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-xs)] motion-reduce:hover:translate-y-0'
+              }
             >
-              <BrandIcon link={l} size={18} />
+              <BrandIcon link={l} size={round ? 16 : 18} />
             </a>
             <span
               role="presentation"

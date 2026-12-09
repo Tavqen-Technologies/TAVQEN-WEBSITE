@@ -5,6 +5,7 @@ import { Reveal } from '../motion/Reveal'
 import { SplitHeading } from '../motion/SplitHeading'
 import { SceneFrame, type SceneName } from '../three/SceneFrame'
 import { LinkButton } from '../ui/Button'
+import { useUiText } from '../../lib/uiText'
 
 export function sec(page: PageContent | undefined, key: string): PageSection | undefined {
   return page?.sections?.[key]
@@ -163,9 +164,10 @@ export function CtaBand({
   /** Optional content shown beside the CTA (e.g. a philosophy statement). */
   aside?: ReactNode
 }) {
-  const title = section?.title || 'Have an idea worth building?'
+  const t = useUiText()
+  const title = section?.title || t('default.cta_title')
   const body = section?.body
-  const label = section?.cta_label || 'Start a project'
+  const label = section?.cta_label || t('default.cta_label')
   const url = section?.cta_url || '/contact'
   const feature = variant === 'feature'
   return (

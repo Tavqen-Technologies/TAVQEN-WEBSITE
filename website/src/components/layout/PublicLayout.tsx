@@ -1,8 +1,8 @@
-import { motion } from 'framer-motion'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
-import { useReducedMotion } from '../../lib/hooks'
+import { initSmoothWheelScroll, scrollToTopInstant, startSiteMotion } from '../../lib/motion'
+import { useUiText } from '../../lib/uiText'
 import { BrandLoader } from '../ui/States'
 import { Footer } from './Footer'
 import { Navbar } from './Navbar'
@@ -17,44 +17,47 @@ function ScrollManager() {
         return
       }
     }
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+    // Reference behaviour: every route opens at the top, also mid wheel-glide.
+    scrollToTopInstant()
   }, [pathname, hash])
   return null
 }
 
 function PageFallback() {
+  const t = useUiText()
   return (
     // Full viewport height so the footer never jumps into view while a route chunk loads (CLS).
     <div className="flex min-h-[100svh] items-center justify-center">
-      <BrandLoader label="Loading page" />
+      <BrandLoader label={t('common.loading_page')} />
     </div>
   )
 }
 
 export function PublicLayout() {
+  const t = useUiText()
   const { pathname } = useLocation()
-  const reduced = useReducedMotion()
+  const siteRef = useRef<HTMLDivElement>(null)
+
+  // Desktop inertial wheel scrolling, as in the reference (off for touch / reduced motion).
+  useEffect(() => initSmoothWheelScroll(), [])
+
+  // GSAP entrance animations, restarted per route like the reference's App effect.
+  useLayoutEffect(() => startSiteMotion(siteRef.current), [pathname])
+
   return (
-    <>
+    // .tq-site scopes the redesign's typography and palette to the public site (index.css).
+    <div ref={siteRef} className="tq-site flex min-h-screen flex-col">
       <a href="#main" className="skip-link">
-        Skip to content
+        {t('common.skip_to_content')}
       </a>
       <ScrollManager />
       <Navbar />
-      <motion.main
-        id="main"
-        key={pathname}
-        tabIndex={-1}
-        className="min-h-[100svh] outline-none"
-        initial={reduced ? false : { opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      >
+      <main id="main" key={pathname} tabIndex={-1} className="min-h-[100svh] outline-none">
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>
-      </motion.main>
+      </main>
       <Footer />
-    </>
+    </div>
   )
 }

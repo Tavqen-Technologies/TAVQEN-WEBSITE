@@ -22,38 +22,48 @@ interface NavEntry {
 const NAV: { group: string; items: NavEntry[] }[] = [
   { group: 'Overview', items: [{ to: '/admin', label: 'Dashboard', icon: 'product' }] },
   {
-    group: 'Website content',
+    // Everything visitors read on the site, organised by task.
+    group: 'Website pages',
     items: [
-      { to: '/admin/pages', label: 'Pages & sections', icon: 'web' },
-      { to: '/admin/services', label: 'Services', icon: 'software' },
-      { to: '/admin/team', label: 'Team', icon: 'globe' },
-      { to: '/admin/faqs', label: 'FAQs', icon: 'info' },
+      { to: '/admin/pages', label: 'Pages', icon: 'web' },
       { to: '/admin/legal', label: 'Legal pages', icon: 'file' },
-      { to: '/admin/navigation', label: 'Navigation & footer', icon: 'menu' },
-      { to: '/admin/media', label: 'Media library', icon: 'upload' },
     ],
   },
   {
-    group: 'Products',
+    group: 'Images',
     items: [
+      { to: '/admin/media', label: 'Media library', icon: 'upload' },
+      { to: '/admin/images', label: 'Website images', icon: 'design' },
+    ],
+  },
+  {
+    group: 'Website settings',
+    items: [
+      { to: '/admin/settings', label: 'Brand & contact details', icon: 'cloud' },
+      { to: '/admin/navigation', label: 'Header & footer menus', icon: 'menu' },
+      { to: '/admin/interface-text', label: 'Interface text', icon: 'file' },
+    ],
+  },
+  {
+    // Lists shown across several pages.
+    group: 'Content lists',
+    items: [
+      { to: '/admin/services', label: 'Services', icon: 'software' },
       { to: '/admin/products', label: 'Products', icon: 'product' },
       { to: '/admin/product-categories', label: 'Product categories', icon: 'design' },
       { to: '/admin/product-updates', label: 'Product updates', icon: 'info' },
-    ],
-  },
-  {
-    group: 'Portfolio',
-    items: [
-      { to: '/admin/projects', label: 'Projects', icon: 'design' },
+      { to: '/admin/projects', label: 'Projects (Our Work)', icon: 'design' },
       { to: '/admin/project-categories', label: 'Project categories', icon: 'design' },
       { to: '/admin/case-studies', label: 'Case studies', icon: 'file' },
+      { to: '/admin/team', label: 'Team', icon: 'globe' },
+      { to: '/admin/faqs', label: 'Questions (FAQs)', icon: 'info' },
+      { to: '/admin/careers', label: 'Job openings', icon: 'api' },
     ],
   },
   {
-    group: 'Inbox & careers',
+    group: 'Inbox',
     items: [
       { to: '/admin/inquiries', label: 'Inquiries', icon: 'mail' },
-      { to: '/admin/careers', label: 'Job openings', icon: 'api' },
       { to: '/admin/applications', label: 'Applications', icon: 'file' },
     ],
   },
@@ -106,9 +116,9 @@ const NAV: { group: string; items: NavEntry[] }[] = [
   {
     group: 'System',
     items: [
-      { to: '/admin/settings', label: 'Site settings', icon: 'cloud' },
       { to: '/admin/users', label: 'Staff & permissions', icon: 'linkedin' },
       { to: '/admin/audit-log', label: 'Audit log', icon: 'check' },
+      { to: '/admin/email-log', label: 'Email delivery', icon: 'activity' },
     ],
   },
 ]
