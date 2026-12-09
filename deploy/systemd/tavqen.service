@@ -17,7 +17,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/tavqen/data /srv/tavqen/media /srv/tavqen/private_media /srv/tavqen/logs
+ReadWritePaths=/srv/tavqen/data /srv/tavqen/media /srv/tavqen/private_media /srv/tavqen/logs -/srv/tavqen/cache
 UMask=0027
 
 [Install]

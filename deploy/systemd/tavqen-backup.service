@@ -7,3 +7,10 @@ User=tavqen
 Group=tavqen
 EnvironmentFile=/srv/tavqen/app/backend/.env
 ExecStart=/srv/tavqen/app/deploy/scripts/backup.sh
+# Hardening (same sandbox as tavqen.service)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/tavqen/backups /srv/tavqen/data /srv/tavqen/logs
+UMask=0077
