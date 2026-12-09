@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.db import models
 
 from apps.core.models import PublishableModel, SeoFieldsMixin, SluggedMixin, TimeStampedModel
-from apps.core.validators import validate_feature_list, validate_link_list, validate_string_list
+from apps.core.validators import validate_feature_list, validate_link_list, validate_string_list, validate_value_label_list
 from apps.media_library.models import MediaAsset
 
 
@@ -55,6 +55,10 @@ class Product(SluggedMixin, PublishableModel, SeoFieldsMixin):
     accent_color = models.CharField(max_length=7, blank=True, help_text="#RRGGBB used for the product's visuals.")
     is_featured = models.BooleanField(default=False, db_index=True)
     related_products = models.ManyToManyField("self", blank=True, symmetrical=True)
+    stats = models.JSONField(
+        default=list, blank=True, validators=[validate_value_label_list],
+        help_text="Up to 3 short verified facts shown on the product page, e.g. Android / Platform.",
+    )
 
     class Meta(PublishableModel.Meta):
         indexes = [models.Index(fields=["status", "is_featured", "display_order"])]

@@ -1,0 +1,6 @@
+{% autoescape off %}Email delivery test
+
+This message confirms that {{ site_name }} can send email through {{ provider }}.
+Sent {{ sent_at|date:"j M Y, H:i T" }}. Check the message headers: SPF, DKIM and DMARC should all show "pass".
+
+{% include "mailer/_footer.txt" %}{% endautoescape %}

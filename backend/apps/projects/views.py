@@ -4,7 +4,6 @@ from django.db.models import Count, Q
 from rest_framework import viewsets
 
 from apps.core.models import PublicationStatus
-from apps.core.permissions import AdminWriteEditorRead
 from apps.core.viewsets import CmsModelViewSet, PublicReadOnlyViewSet
 
 from .models import CaseStudy, Project, ProjectCategory
@@ -44,6 +43,7 @@ class PublicProjectCategoryViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ProjectAdminViewSet(CmsModelViewSet):
+    permission_resource = "projects"
     queryset = Project.objects.select_related("category", "cover").prefetch_related("gallery__media")
     serializer_class = ProjectAdminSerializer
     filterset_fields = ["status", "kind", "progress", "category", "is_featured"]
@@ -53,15 +53,16 @@ class ProjectAdminViewSet(CmsModelViewSet):
 
 
 class ProjectCategoryAdminViewSet(CmsModelViewSet):
+    permission_resource = "project_categories"
     queryset = ProjectCategory.objects.annotate(project_count=Count("projects"))
     serializer_class = ProjectCategorySerializer
-    permission_classes = [AdminWriteEditorRead]
     search_fields = ["name"]
     resource_name = "project-categories"
     has_publication = False
 
 
 class CaseStudyAdminViewSet(CmsModelViewSet):
+    permission_resource = "projects"
     queryset = CaseStudy.objects.select_related("project")
     serializer_class = CaseStudyAdminSerializer
     filterset_fields = ["status", "project"]

@@ -20,6 +20,7 @@ from apps.cms.models import FAQ, LegalPage, NavigationItem, PageContent, PageSec
 from apps.core.models import PublicationStatus as S
 from apps.products.models import Product, ProductCategory
 from apps.projects.models import ProjectCategory
+from apps.seo.models import RedirectRule
 from apps.services.models import Service
 
 
@@ -251,6 +252,101 @@ FAQS = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# Phase 3 redesign: extra section definitions, created only when missing.
+# Copy is neutral and descriptive - no testimonials, client claims, statistics,
+# certifications, dates or salaries. Editors refine it in the CMS.
+# ---------------------------------------------------------------------------
+
+
+def ditem(title: str, description: str = "", **extra) -> dict:
+    return {"title": title, "description": description, **extra}
+
+
+REDESIGN_SECTIONS: dict[str, list[dict]] = {
+    "home": [
+        {"key": "hero_showcase", "eyebrow": "Showcase", "title": "Product showcase",
+         "body": "Images shown in the scrolling strip under the home hero. Add genuine product or brand images in the media gallery."},
+        {"key": "why", "eyebrow": "Why Tavqen?", "title": "Built to create.", "highlight": "Designed to evolve.",
+         "body": "Six principles that shape how we think, build, and deliver digital products.",
+         "cta_label": "Start a project with our team", "cta_url": "/contact",
+         "items": [
+             ditem("Product-First Mindset", "We prioritise core product value, practical workflows and real-world utility over unnecessary features.",
+                   tag="Product-first", icon="product", points=["Problem-first approach to every feature", "Avoiding unnecessary feature bloat", "Built for long-term product viability"]),
+             ditem("Modern Technology", "Built with proven technologies and scalable architecture for fast, secure and reliable digital products.",
+                   tag="Production-grade", icon="software", points=["Type-safe, modular code architecture", "Fast loading, responsive interfaces", "Cloud-ready deployment"]),
+             ditem("Creative Thinking", "We look for pragmatic solutions to technical challenges, tailored to your business goals.",
+                   tag="Innovative solutions", icon="design", points=["Pragmatic system design and architecture", "Tailored technical problem solving", "Adaptable digital solutions"]),
+             ditem("User-Focused Approach", "Interfaces designed for real people: clear, accessible and intuitive.",
+                   tag="Intuitive UX", icon="users", points=["Simple, clear user flows", "Consistent experience across devices", "Accessible layouts and readable typography"]),
+             ditem("Collaborative Teamwork", "We work as an extension of your team with transparent communication and regular progress updates.",
+                   tag="Direct partnership", icon="message", points=["Direct, responsive communication", "Regular progress updates", "Partnership aligned with your goals"]),
+             ditem("Continuous Improvement", "We keep refining our techniques, security practices and code quality as technology evolves.",
+                   tag="Ongoing iteration", icon="refresh", points=["Proactive code and security reviews", "Iterative enhancements", "Ongoing technical support"]),
+         ]},
+        {"key": "testimonials", "eyebrow": "Client testimonials", "title": "What clients say", "is_visible": False,
+         "body": "Hidden until genuine, consented testimonials are available."},
+        {"key": "faq", "eyebrow": "Questions & answers", "title": "Frequently asked", "highlight": "questions.",
+         "body": "Answers about how we work, how projects start and our products.",
+         "cta_label": "Talk to us", "cta_url": "/contact", "note": "Still exploring?",
+         "items": [ditem("Have a specific question?", "Tell us about your project and we will reply with next steps.")]},
+    ],
+    "about": [
+        {"key": "direction", "eyebrow": "Direction", "title": "Our vision &", "highlight": "mission",
+         "body": "The guiding foundation behind our engineering and client relationships."},
+        {"key": "capabilities", "eyebrow": "What we build", "title": "Turning ideas into", "highlight": "practical technology solutions",
+         "body": "From digital experiences to intelligent platforms.",
+         "items": [ditem("Web Development", badge="Web", icon="web"), ditem("Mobile Applications", badge="Mobile", icon="mobile"),
+                   ditem("Custom Software", badge="Engineering", icon="software"), ditem("Admin Dashboards", badge="Business tools", icon="folder"),
+                   ditem("Digital Products", badge="Products", icon="product"), ditem("Cloud & Deployment", badge="Cloud", icon="cloud"),
+                   ditem("UI/UX Design", badge="Design", icon="design"), ditem("Game Development", badge="Games", icon="game")]},
+        {"key": "future", "eyebrow": "Looking ahead", "title": "Building today for a", "highlight": "more innovative tomorrow",
+         "body": "We keep exploring new opportunities to create, innovate and grow.",
+         "items": [ditem("Product Innovation", "Building and improving our own software products.", category="Products", icon="product"),
+                   ditem("Research & Technology", "Exploring emerging technologies.", category="Research", icon="search"),
+                   ditem("Lasting Partnerships", "Creating long-term partnerships with the teams we work with.", category="Partnerships", icon="users"),
+                   ditem("Business Growth", "Growing carefully, one well-built project at a time.", category="Growth", icon="activity")]},
+    ],
+    "what-we-build": [
+        {"key": "reasons", "eyebrow": "Why choose us", "title": "Why founders", "highlight": "choose Tavqen.",
+         "body": "Business understanding, modern technology and thoughtful engineering, combined.",
+         "items": [ditem("Clear ownership terms", "Access to your source code, repositories and documentation, with ownership agreed up front and no unnecessary lock-in.", icon="file"),
+                   ditem("Built for performance and security", "Optimised architecture and secure development practices, designed to adapt as your business grows.", icon="shield"),
+                   ditem("Transparent process", "Defined milestones, regular updates and working builds that keep you informed at every stage.", icon="activity"),
+                   ditem("Engineering that understands your business", "Practical, maintainable solutions built around your goals and challenges.", icon="target")]},
+    ],
+    "products": [
+        {"key": "principles", "eyebrow": "Why Tavqen products", "title": "Built with purpose. Developed around", "highlight": "real needs.",
+         "body": "Useful software begins with understanding the people who use it.",
+         "items": [ditem("User-focused thinking", "We start from the everyday task people need to complete and the friction they face.", eyebrow="Focus 01", tags=["Real tasks", "Friction mapping"]),
+                   ditem("Practical experiences", "Clear workflows so people can focus on their task without clutter.", eyebrow="Focus 02", tags=["Clear workflows", "Less clutter"]),
+                   ditem("Ownership & responsibility", "We build our products in-house and maintain what we publish.", eyebrow="Focus 03", tags=["Built in-house", "Direct ownership"]),
+                   ditem("Continuous improvement", "Testing, bug reports and observed issues guide our releases.", eyebrow="Focus 04", tags=["Real testing", "Reliable updates"])]},
+        {"key": "lifecycle", "eyebrow": "How we build", "title": "From idea to", "highlight": "useful software.",
+         "body": "Every product moves through research, planning, engineering, testing, release and maintenance.",
+         "cta_label": "Meet Tavqen", "cta_url": "/about",
+         "items": [ditem("Research & discovery", "Understand intended users, their tasks and the real problem.", icon="search"),
+                   ditem("Planning & design", "Define scope, user flows, requirements and technical structure.", icon="design"),
+                   ditem("Development", "Build the planned functionality with clean, maintainable code.", icon="software"),
+                   ditem("Testing & quality checks", "Verify functionality, usability, compatibility and edge cases.", icon="check"),
+                   ditem("Release", "Prepare verified product details and official distribution.", icon="rocket"),
+                   ditem("Maintenance & improvement", "Review feedback and issues, then plan fixes and updates.", icon="refresh")]},
+    ],
+    "contact": [
+        {"key": "call", "eyebrow": "Talk to us about your project", "title": "Prefer a conversation?",
+         "body": "Call or message us to discuss your project, roadmap and budget."},
+    ],
+}
+
+# Design-era addresses (Phase 1) -> existing canonical pages. Created only when the
+# source has no rule yet; an existing rule is never changed.
+DESIGN_REDIRECTS = [
+    ("/home", "/"), ("/company", "/about"), ("/services", "/what-we-build"), ("/service", "/what-we-build"),
+    ("/product", "/products"), ("/our-work", "/projects"), ("/work", "/projects"), ("/career", "/careers"),
+    ("/start-a-project", "/contact"), ("/project", "/contact"),
+]
+
+
 class Command(BaseCommand):
     help = "Seed structural site content (idempotent; never overwrites existing content)."
 
@@ -287,8 +383,9 @@ class Command(BaseCommand):
                     created.append(f"section {page.key}/{section['key']}")
 
         if not NavigationItem.objects.exists():
-            header = [("Home", "/"), ("What We Build", "/what-we-build"), ("Products", "/products"), ("Projects", "/projects"),
-                      ("About", "/about"), ("Careers", "/careers"), ("Contact", "/contact")]
+            # Redesign labels (Phase 3); URLs are the original ones. See apply_design_navigation.
+            header = [("Home", "/"), ("Company", "/about"), ("Services", "/what-we-build"), ("Products", "/products"),
+                      ("Our Work", "/projects"), ("Careers", "/careers"), ("Start a Project", "/contact")]
             for i, (label, url) in enumerate(header):
                 NavigationItem.objects.create(label=label, url=url, location="header", display_order=i)
             footer = {
@@ -341,6 +438,28 @@ class Command(BaseCommand):
                          "(ideally with legal counsel) before it is published.",
                 )
             created.append("legal page drafts")
+
+        pages = {p.key: p for p in PageContent.objects.all()}
+        base_order = 100
+        for key, sections in REDESIGN_SECTIONS.items():
+            page = pages.get(key)
+            if page is None:
+                continue
+            for i, section in enumerate(sections):
+                _, sc = PageSection.objects.get_or_create(
+                    page=page, key=section["key"], defaults={**section, "display_order": base_order + i}
+                )
+                if sc:
+                    created.append(f"section {key}/{section['key']}")
+
+        for source, destination in DESIGN_REDIRECTS:
+            _, rc = RedirectRule.objects.get_or_create(
+                source_path=source,
+                defaults={"destination": destination, "redirect_type": RedirectRule.Type.PERMANENT,
+                          "note": "Redesign: design-era address redirected to the existing page."},
+            )
+            if rc:
+                created.append(f"redirect {source}")
 
         if created:
             self.stdout.write(self.style.SUCCESS("Seeded: " + ", ".join(created)))

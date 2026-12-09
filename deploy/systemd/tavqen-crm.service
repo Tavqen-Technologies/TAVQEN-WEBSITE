@@ -1,0 +1,20 @@
+[Unit]
+Description=Tavqen CRM jobs: follow-up reminders and proposal expiry
+
+[Service]
+Type=oneshot
+User=tavqen
+Group=tavqen
+WorkingDirectory=/srv/tavqen/app/backend
+EnvironmentFile=/srv/tavqen/app/backend/.env
+# Each command is idempotent: reminders are sent at most once per follow-up; expiry only
+# moves sent proposals whose valid-until date has passed.
+ExecStart=/srv/tavqen/app/backend/.venv/bin/python manage.py send_followup_reminders
+ExecStart=/srv/tavqen/app/backend/.venv/bin/python manage.py expire_proposals
+# Hardening (same sandbox as tavqen.service)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/tavqen/data /srv/tavqen/media /srv/tavqen/private_media /srv/tavqen/logs -/srv/tavqen/cache
+UMask=0027

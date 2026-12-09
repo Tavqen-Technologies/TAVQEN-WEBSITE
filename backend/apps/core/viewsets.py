@@ -13,7 +13,8 @@ from apps.audit.models import AuditLog
 from apps.audit.services import record
 
 from .models import PublicationStatus
-from .permissions import ContentPermission, can_publish, is_cms_user
+from .access import ResourcePermission, has_perm
+from .permissions import is_cms_user
 
 
 def _diff(serializer) -> dict:
@@ -33,22 +34,28 @@ class CmsModelViewSet(viewsets.ModelViewSet):
     """
     CRUD for a CMS resource.
 
-    * Requires a CMS role (see ContentPermission); editors cannot delete.
-    * Editors cannot change ``status`` to Published/Archived nor edit content
-      that is already published - those changes require ADMIN.
+    * Access per ``permission_resource`` (apps.core.access): view / create / edit /
+      delete; publish, unpublish and archive need ``<resource>.publish``.
+    * Without ``<resource>.publish`` a user cannot change ``status`` to
+      Published/Archived nor edit content that is already published.
     * Every write is recorded in the audit log.
     """
 
-    permission_classes = [ContentPermission]
+    permission_classes = [ResourcePermission]
+    permission_resource = ""
+    permission_actions = {"publish": "publish", "unpublish": "publish", "archive": "publish"}
     resource_name = ""
     has_publication = True
 
     def get_resource_name(self) -> str:
         return self.resource_name or self.queryset.model._meta.model_name
 
-    # ---- editor publication guard ---------------------------------------
+    def can_publish(self) -> bool:
+        return has_perm(self.request.user, f"{self.permission_resource}.publish")
+
+    # ---- publication guard -----------------------------------------------
     def _guard_publication(self, serializer):
-        if not self.has_publication or can_publish(self.request.user):
+        if not self.has_publication or self.can_publish():
             return
         new_status = serializer.validated_data.get("status")
         instance = serializer.instance
@@ -98,8 +105,8 @@ class CmsModelViewSet(viewsets.ModelViewSet):
     def _set_status(self, request, new_status: str, audit_action: str):
         if not self.has_publication:
             raise NotFound("This resource has no publication workflow.")
-        if not can_publish(request.user):
-            raise PermissionDenied("Only administrators can change publication status.")
+        if not self.can_publish():
+            raise PermissionDenied("You do not have permission to change publication status.")
         obj = self.get_object()
         with transaction.atomic():
             obj.status = new_status

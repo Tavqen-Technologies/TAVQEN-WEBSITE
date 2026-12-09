@@ -30,6 +30,10 @@ const env = {
   DJANGO_CSRF_TRUSTED_ORIGINS: 'http://localhost:5174,http://127.0.0.1:5174',
   THROTTLE_SUBMISSIONS: '1000/hour',
   THROTTLE_LOGIN: '1000/hour',
+  THROTTLE_CLIENT_LOGIN: '1000/hour',
+  THROTTLE_CLIENT_INVITATION: '1000/hour',
+  // The responsive matrix loads every public route at six widths from one IP.
+  THROTTLE_ANON: '100000/hour',
 }
 const run = (...args) => execFileSync(python, ['manage.py', ...args], { cwd: backend, env, stdio: 'inherit' })
 run('migrate', '--noinput', '-v', '0')

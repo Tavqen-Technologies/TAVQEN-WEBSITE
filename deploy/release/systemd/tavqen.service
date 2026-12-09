@@ -1,0 +1,26 @@
+[Unit]
+Description=Tavqen Technology (Django via Gunicorn, release layout)
+After=network.target
+
+[Service]
+Type=notify
+User=tavqen
+Group=tavqen
+# `current` is resolved when the service starts, so a release switch needs a restart
+# (tavqen-release does this), not a reload.
+WorkingDirectory=/var/www/tavqen/current/backend
+# No EnvironmentFile on purpose: Django loads backend/.env (a symlink to shared/.env) itself.
+# systemd would keep inline "# comments" as part of values and could silently disable production mode.
+ExecStart=/var/www/tavqen/current/backend/.venv/bin/gunicorn config.wsgi:application -c /var/www/tavqen/current/deploy/gunicorn.conf.py
+Restart=on-failure
+RestartSec=5
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/tavqen/shared/data /var/www/tavqen/shared/media /var/www/tavqen/shared/private_media /var/www/tavqen/shared/logs -/var/www/tavqen/shared/cache
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

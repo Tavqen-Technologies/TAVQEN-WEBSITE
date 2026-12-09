@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { ApiError, buildUrl } from '../lib/api'
+import { ADMIN_GRANTS, EDITOR_GRANTS } from './grants'
 import { mockApi, page, paginated, product, renderRoute } from './utils'
 
 const base = {
@@ -22,7 +23,7 @@ describe('routing', () => {
     ['/careers', 'careers'],
     ['/contact', 'contact'],
   ]
-  it.each(routes)('renders %s with its own scene and hero', async (path, key) => {
+  it.each(routes)('renders %s with the redesigned hero and no 3D scene', async (path, key) => {
     mockApi({
       ...base,
       [`GET /api/v1/pages/${key}/`]: page(key, key === 'home' ? { services: [], featured_products: [], featured_projects: [] } : {}),
@@ -35,10 +36,9 @@ describe('routing', () => {
     })
     renderRoute(path)
     expect(await screen.findByRole('heading', { level: 1, name: `Hero ${key}` })).toBeInTheDocument()
-    const scene = document.querySelector('[data-testid^="scene-"]') as HTMLElement
-    expect(scene).toBeTruthy()
-    // jsdom has no WebGL → static fallback must be shown
-    expect(scene.dataset.sceneState).toBe('fallback')
+    // Phase 3: public pages use the redesign (scoped by .tq-site) and no longer mount WebGL scenes.
+    expect(document.querySelector('.tq-site')).toBeTruthy()
+    expect(document.querySelector('[data-testid^="scene-"]')).toBeNull()
   })
 
   it('shows the 404 page for unknown routes', async () => {
@@ -83,7 +83,8 @@ describe('products', () => {
       'GET /api/v1/products/': (url: URL) => paginated(url.searchParams.get('search') === 'zzz' ? [] : [product()]),
     })
     renderRoute('/products')
-    expect(await screen.findByRole('link', { name: 'Tavqen Notes' })).toHaveAttribute('href', '/products/tavqen-notes')
+    expect(await screen.findByRole('heading', { name: 'Tavqen Notes' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /View Product/ }).some((a) => a.getAttribute('href') === '/products/tavqen-notes')).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Coming Soon' }))
     await waitFor(() => expect(calls.some((c) => c.url.searchParams.get('lifecycle') === 'coming_soon')).toBe(true))
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search products' }), 'zzz')
@@ -131,7 +132,8 @@ describe('projects', () => {
       ]),
     })
     renderRoute('/projects')
-    expect(await screen.findByRole('link', { name: 'Atlas' })).toBeInTheDocument()
+    const cards = await screen.findAllByRole('link', { name: /Atlas/ })
+    expect(cards.some((a) => a.getAttribute('href') === '/projects/atlas')).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Experimental' }))
     await waitFor(() => expect(calls.some((c) => c.url.searchParams.get('kind') === 'experimental')).toBe(true))
   })
@@ -154,15 +156,18 @@ describe('forms', () => {
     const form = await screen.findByRole('form', { name: /project inquiry/i })
     await userEvent.click(within(form).getByRole('button', { name: /send message/i }))
     expect(await within(form).findByText('Please enter your name.')).toBeInTheDocument()
-    expect(within(form).getByText('Select the type of project.')).toBeInTheDocument()
+    expect(within(form).getByText('Select at least one service.')).toBeInTheDocument()
+    // No service is preselected
+    expect(within(form).getByRole('checkbox', { name: /Web application/ })).not.toBeChecked()
 
     await userEvent.type(within(form).getByLabelText(/^Name/), 'Ada Lovelace')
     await userEvent.type(within(form).getByLabelText(/^Email/), 'ada@example.com')
-    await userEvent.selectOptions(within(form).getByLabelText(/^Project type/), 'web')
+    await userEvent.click(within(form).getByRole('checkbox', { name: /Web application/ }))
+    await userEvent.click(within(form).getByRole('checkbox', { name: /AI solutions & automation/ }))
     await userEvent.type(within(form).getByLabelText(/^Project description/), 'We need a customer portal with integrations.')
     await userEvent.click(within(form).getByRole('button', { name: /send message/i }))
     expect(await screen.findByTestId('inquiry-success')).toHaveTextContent('INQ-00001')
-    expect(body).toMatchObject({ name: 'Ada Lovelace', project_type: 'web', inquiry_type: 'project', website: '' })
+    expect(body).toMatchObject({ name: 'Ada Lovelace', project_type: 'web', services: ['web', 'ai'], inquiry_type: 'project', website: '' })
   })
 
   it('maps server field errors onto the inquiry form', async () => {
@@ -219,7 +224,7 @@ describe('forms', () => {
 describe('admin', () => {
   it('redirects unauthenticated users to login and signs in', async () => {
     let authed = false
-    const me = { id: 1, email: 'admin@example.com', first_name: 'Ada', last_name: '', role: 'ADMIN', permissions: { publish: true, delete: true, submissions: true, settings: true, users: false }, last_login: null }
+    const me = { id: 1, email: 'admin@example.com', first_name: 'Ada', last_name: '', role: 'ADMIN', grants: ADMIN_GRANTS, permissions: { publish: true, delete: true, submissions: true, settings: true, users: true }, last_login: null }
     mockApi({
       'GET /api/v1/auth/me/': () => (authed ? me : new Response(JSON.stringify({ error: { message: 'no' } }), { status: 403, headers: { 'content-type': 'application/json' } })),
       'GET /api/v1/auth/csrf/': undefined,
@@ -241,13 +246,16 @@ describe('admin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument()
     expect(screen.getByText('Published products').nextSibling).toHaveTextContent('1')
-    expect(screen.getByRole('link', { name: 'Inquiries' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Administrators' })).not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'CMS' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Inbox' })) // categories start collapsed
+    expect(within(nav).getByRole('link', { name: 'Inquiries' })).toBeInTheDocument()
+    await userEvent.click(within(nav).getByRole('button', { name: 'System' }))
+    expect(within(nav).getByRole('link', { name: 'Staff & permissions' })).toBeInTheDocument() // admins manage staff
   })
 
   it('hides confidential modules from editors', async () => {
     mockApi({
-      'GET /api/v1/auth/me/': { id: 2, email: 'ed@example.com', first_name: '', last_name: '', role: 'EDITOR', permissions: { publish: false, delete: false, submissions: false, settings: false, users: false }, last_login: null },
+      'GET /api/v1/auth/me/': { id: 2, email: 'ed@example.com', first_name: '', last_name: '', role: 'EDITOR', grants: EDITOR_GRANTS, permissions: { publish: false, delete: false, submissions: false, settings: false, users: false }, last_login: null },
       'GET /api/v1/admin/products/': paginated([{ id: 5, name: 'Draft thing', slug: 'draft-thing', status: 'draft', lifecycle: 'in_development', category_name: '', is_featured: false, cover: null, updated_at: '2026-01-01' }]),
     })
     renderRoute('/admin/products')

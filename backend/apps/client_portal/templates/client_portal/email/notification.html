@@ -1,0 +1,8 @@
+{% extends "client_portal/email/base.html" %}
+{% block content %}
+<p style="margin:0 0 14px;">Hi {{ name }},</p>
+<p style="margin:0 0 14px;font-size:17px;font-weight:bold;color:#17212B;">{{ title }}</p>
+{% if body %}<p style="margin:0 0 14px;">{{ body }}</p>{% endif %}
+<p style="margin:0 0 20px;color:#5B6B79;">Sign in to the {{ organization }} workspace to see the details.</p>
+<p style="margin:0;"><a href="{{ link }}" style="display:inline-block;background:#1261A0;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:11px 20px;border-radius:999px;">Open the Client Portal</a></p>
+{% endblock %}

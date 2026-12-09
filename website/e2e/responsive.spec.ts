@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-const ROUTES = ['/', '/what-we-build', '/products', '/projects', '/about', '/careers', '/contact', '/admin/login']
-const WIDTHS = [360, 390, 768, 1024, 1440]
+const ROUTES = ['/', '/what-we-build', '/what-we-build/web-development', '/products', '/projects', '/about', '/careers', '/contact', '/admin/login']
+// Phase 3 verification widths (390/768/1280/1440) plus the original 360/1024 checks.
+const WIDTHS = [360, 390, 768, 1024, 1280, 1440]
 
 test('mobile navigation opens, navigates and closes', async ({ page }) => {
   await page.goto('/')
@@ -10,7 +11,7 @@ test('mobile navigation opens, navigates and closes', async ({ page }) => {
   await toggle.click()
   const menu = page.locator('#mobile-menu')
   await expect(menu).toBeVisible()
-  await menu.getByRole('link', { name: /About/ }).click()
+  await menu.getByRole('link', { name: /Company/ }).click()
   await expect(page).toHaveURL('/about')
   await expect(menu).toBeHidden()
 })

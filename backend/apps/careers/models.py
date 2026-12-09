@@ -58,6 +58,11 @@ class JobOpening(SluggedMixin, PublishableModel, SeoFieldsMixin):
     requirements = models.JSONField(default=list, blank=True, validators=[validate_string_list])
     nice_to_have = models.JSONField(default=list, blank=True, validators=[validate_string_list])
     closes_on = models.DateField(null=True, blank=True)
+    # Redesign additions (all optional; leave compensation blank unless approved for publication).
+    code = models.CharField(max_length=20, blank=True, help_text="Reference shown on the role, e.g. ENG-01.")
+    experience = models.CharField(max_length=40, blank=True, help_text="e.g. 2-5 Years")
+    compensation = models.CharField(max_length=60, blank=True, help_text="Only publish an approved salary range.")
+    tech_stack = models.JSONField(default=list, blank=True, validators=[validate_string_list])
 
     class Meta(PublishableModel.Meta):
         pass

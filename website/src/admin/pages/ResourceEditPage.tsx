@@ -8,9 +8,9 @@ import { ConfirmDialog } from '../../components/ui/Modal'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, api } from '../../lib/api'
-import { useAuth } from '../auth'
+import { useCan } from '../auth'
 import { FieldInput, toFormValue, toPayloadValue } from '../fields'
-import type { FieldDef, ResourceDef } from '../resources'
+import { perm, type FieldDef, type ResourceDef } from '../resources'
 import { Card, PageHeader, StatusBadge, errorMessage, formatDate } from '../ui'
 
 type Row = Record<string, unknown>
@@ -45,19 +45,24 @@ export function fieldErrors(err: unknown): Record<string, string> {
   return out
 }
 
+/** Resources whose slug is part of a public URL. */
+const SLUG_PREFIX: Record<string, string> = { products: '/products/', projects: '/projects/', careers: '/careers/', legal: '/legal/' }
+
 export function ResourceEditPage({ def }: { def: ResourceDef }) {
   const { id } = useParams()
   const isNew = id === 'new'
   const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
-  const { user } = useAuth()
+  const allowed = useCan()
   const [values, setValues] = useState<Row>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [dirty, setDirty] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const canPublish = !!user?.permissions.publish
-  const canWrite = !def.adminOnlyWrite || !!user?.permissions.settings
+  // Public URL changes: offer a 301 from the old address (see SLUG_PREFIX).
+  const [slugMove, setSlugMove] = useState<{ from: string; to: string } | null>(null)
+  const canPublish = allowed(perm(def, 'publish'))
+  const canWrite = allowed(perm(def, isNew ? 'create' : 'edit'))
 
   const record = useQuery({
     queryKey: ['admin', def.key, 'detail', id],
@@ -100,6 +105,11 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
       return isNew ? api.post<Row>(def.endpoint, body) : api.patch<Row>(`${def.endpoint}${id}/`, body)
     },
     onSuccess: (data, status) => {
+      const before = record.data
+      const prefix = SLUG_PREFIX[def.key]
+      if (prefix && !isNew && before?.status === 'published' && before.slug && data.slug && before.slug !== data.slug && allowed('seo.publish')) {
+        setSlugMove({ from: `${prefix}${String(before.slug)}`, to: `${prefix}${String(data.slug)}` })
+      }
       setErrors({})
       setDirty(false)
       qc.invalidateQueries({ queryKey: ['admin', def.key] })
@@ -122,6 +132,16 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
       toast.success(act === 'publish' ? 'Published' : act === 'archive' ? 'Archived' : 'Moved to draft')
     },
     onError: (e) => toast.error('Action failed', errorMessage(e)),
+  })
+
+  const createRedirect = useMutation({
+    mutationFn: (move: { from: string; to: string }) =>
+      api.post('/admin/seo/redirects/', { source_path: move.from, destination: move.to, redirect_type: 301, is_active: true, note: 'URL slug changed' }),
+    onSuccess: () => {
+      setSlugMove(null)
+      toast.success('Redirect created', 'Old links now lead to the new address.')
+    },
+    onError: (e) => toast.error('Redirect not created', `${errorMessage(e)} You can add it in SEO → Redirect manager.`),
   })
 
   const remove = useMutation({
@@ -193,6 +213,11 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
           You can view this module, but only administrators can change it.
         </p>
       )}
+      {Boolean(SLUG_PREFIX[def.key] && !isNew && status === 'published' && typeof values.slug === 'string' && values.slug.trim() && record.data?.slug && values.slug !== record.data.slug) && (
+        <p role="status" className="mb-6 rounded-lg border border-warning/30 bg-warning-soft px-5 py-3.5 text-sm text-warning">
+          You are changing the public URL from {SLUG_PREFIX[def.key]}{String(record.data?.slug ?? '')} to {SLUG_PREFIX[def.key]}{String(values.slug)}. Existing links and search results use the old address — after saving you’ll be offered a 301 redirect. The page’s SEO settings move with it.
+        </p>
+      )}
       <div className="grid gap-7 xl:grid-cols-[1fr_320px] xl:gap-8">
         <div className="space-y-7">
           {groupFields(def.fields).map((g) => (
@@ -252,7 +277,7 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
               )}
             </Card>
           )}
-          {!isNew && user?.permissions.delete && canWrite && (
+          {!isNew && allowed(perm(def, 'delete')) && (
             <Card className="p-6">
               <p className="text-sm font-medium">Danger zone</p>
               <p className="mt-1 text-xs text-ink-2">Deleting is permanent.</p>
@@ -263,6 +288,16 @@ export function ResourceEditPage({ def }: { def: ResourceDef }) {
           )}
         </aside>
       </div>
+      <ConfirmDialog
+        open={!!slugMove}
+        tone="primary"
+        title="Redirect the old URL?"
+        body={slugMove ? `The address changed from ${slugMove.from} to ${slugMove.to}. Create a permanent (301) redirect so existing links and search results keep working?` : ''}
+        confirmLabel="Create redirect"
+        loading={createRedirect.isPending}
+        onConfirm={() => slugMove && createRedirect.mutate(slugMove)}
+        onClose={() => setSlugMove(null)}
+      />
       <ConfirmDialog
         open={confirmDelete}
         title={`Delete ${def.singular.toLowerCase()}?`}

@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
-from django.core.mail import send_mail
 
 logger = logging.getLogger(__name__)
 
@@ -14,14 +13,21 @@ def client_ip(request) -> str | None:
     return (ip or "")[:45] or None
 
 
-def notify(subject: str, body: str, recipients: list[str]) -> bool:
-    """Send an email if SMTP is configured. Never raises."""
+def notify(subject: str, body: str, recipients: list[str], *, kind: str = "notification", idempotency_key: str | None = None,
+           related=None, reply_to: str | None = None, cta_url: str = "", cta_label: str = "") -> bool:
+    """Send a plain branded notification through the mail service (apps.mailer).
+
+    Returns True when the mail provider accepted it for at least one recipient -
+    which is not proof of delivery. Never raises; every attempt is logged in the
+    email delivery log.
+    """
+    from apps.mailer import service as mailer
+
     recipients = [r for r in recipients if r]
-    if not recipients or not settings.EMAIL_ENABLED:
+    if not recipients:
         return False
-    try:
-        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, recipients, fail_silently=False)
-        return True
-    except Exception:  # pragma: no cover - network failures
-        logger.exception("Email notification failed: %s", subject)
-        return False
+    result = mailer.send(kind=kind, to=recipients, subject=subject, template="mailer/plain",
+                         context={"body": body, "label": "Team notification" if kind != "notification" else "Notification",
+                                  "cta_url": cta_url, "cta_label": cta_label},
+                         idempotency_key=idempotency_key, related=related, reply_to=reply_to)
+    return result.accepted

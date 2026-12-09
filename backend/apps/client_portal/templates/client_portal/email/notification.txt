@@ -1,0 +1,10 @@
+Hi {{ name }},
+
+{{ title }}
+{% if body %}
+{{ body }}
+{% endif %}
+Sign in to the {{ organization }} workspace to see the details:
+{{ link }}
+
+Tavqen Technology Client Portal

@@ -4,13 +4,12 @@ import { Link } from 'react-router-dom'
 
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
-import { ConfirmDialog, Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Navigation'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { api } from '../../lib/api'
 import type { Paginated } from '../../lib/types'
-import { roleLabel, useAuth, type Role } from '../auth'
+import { can, roleLabel, useAuth } from '../auth'
 import { FieldShell, inputCls } from '../fields'
 import type { FieldDef } from '../resources'
 import { Card, EmptyRow, PageHeader, StatusBadge, TableSkeleton, errorMessage, formatDate, humanize } from '../ui'
@@ -56,35 +55,60 @@ export function DashboardPage() {
         description="All figures are live counts from the database."
         actions={
           <>
-            <LinkButton to="/admin/products/new" size="sm" variant="secondary" icon="plus">
-              Product
-            </LinkButton>
-            <LinkButton to="/admin/projects/new" size="sm" icon="plus">
-              Project
-            </LinkButton>
+            {can(user, 'products.create') && (
+              <LinkButton to="/admin/products/new" size="sm" variant="secondary" icon="plus">
+                Product
+              </LinkButton>
+            )}
+            {can(user, 'projects.create') && (
+              <LinkButton to="/admin/projects/new" size="sm" icon="plus">
+                Project
+              </LinkButton>
+            )}
           </>
         }
       />
+      {can(user, 'pages.view') && (
+        <nav aria-label="Edit the website" className="mb-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { to: '/admin/pages', icon: 'web', title: 'Edit a page', text: 'Headings, sections, buttons and images of any page.' },
+            { to: '/admin/images', icon: 'design', title: 'Change website images', text: 'Logos, illustrations, backgrounds and default pictures.' },
+            { to: '/admin/media', icon: 'upload', title: 'Media library', text: 'Upload, find and replace images.' },
+            { to: '/admin/interface-text', icon: 'file', title: 'Interface text', text: 'Button labels, form fields and messages.' },
+          ].map((a) => (
+            <Link key={a.to} to={a.to} className="group flex items-start gap-3 rounded-xl border border-line bg-paper p-4 transition-shadow hover:shadow-[var(--shadow-soft)]">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Icon name={a.icon} size={16} />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold group-hover:text-accent">{a.title}</span>
+                <span className="block text-xs text-ink-2">{a.text}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      )}
+      {/* The server only includes figures the user may view. */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Published products" value={c.products?.published ?? 0} sub={pub('products')} to="/admin/products" />
-        <Stat label="Published projects" value={c.projects?.published ?? 0} sub={pub('projects')} to="/admin/projects" />
-        <Stat label="Services" value={c.services?.total ?? 0} sub={pub('services')} to="/admin/services" />
-        {d.data.can_view_submissions ? (
+        {c.products && <Stat label="Published products" value={c.products.published ?? 0} sub={pub('products')} to="/admin/products" />}
+        {c.projects && <Stat label="Published projects" value={c.projects.published ?? 0} sub={pub('projects')} to="/admin/projects" />}
+        {c.services && <Stat label="Services" value={c.services.total} sub={pub('services')} to="/admin/services" />}
+        {c.inquiries && (
           <>
-            <Stat label="Inquiries" value={c.inquiries?.total ?? 0} sub={`${c.inquiries?.new ?? 0} new`} to="/admin/inquiries" />
-            <Stat label="New inquiries" value={c.inquiries?.new ?? 0} sub="Awaiting a reply" to="/admin/inquiries" />
-            <Stat label="Applications" value={c.applications?.total ?? 0} sub={`${c.applications?.new ?? 0} new`} to="/admin/applications" />
+            <Stat label="Inquiries" value={c.inquiries.total} sub={`${c.inquiries.new ?? 0} new`} to="/admin/inquiries" />
+            <Stat label="New inquiries" value={c.inquiries.new ?? 0} sub="Awaiting a reply" to="/admin/inquiries" />
           </>
-        ) : null}
-        <Stat label="Team members" value={c.team?.published ?? 0} sub={pub('team')} to="/admin/team" />
-        <Stat label="Job openings" value={c.careers?.published ?? 0} sub={pub('careers')} to="/admin/careers" />
-        <Stat label="Media files" value={c.media?.total ?? 0} to="/admin/media" />
+        )}
+        {c.applications && <Stat label="Applications" value={c.applications.total} sub={`${c.applications.new ?? 0} new`} to="/admin/applications" />}
+        {c.team && <Stat label="Team members" value={c.team.published ?? 0} sub={pub('team')} to="/admin/team" />}
+        {c.careers && <Stat label="Job openings" value={c.careers.published ?? 0} sub={pub('careers')} to="/admin/careers" />}
+        {c.media && <Stat label="Media files" value={c.media.total} to="/admin/media" />}
       </div>
       <div className="mt-10 grid gap-7 xl:grid-cols-2">
         <Card>
           <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-5">
-            <h2 className="text-sm font-semibold">Recent content activity</h2>
-            {user?.permissions.submissions && (
+            <h2 className="text-sm font-semibold">{can(user, 'audit_log.view') ? 'Recent content activity' : 'Your recent activity'}</h2>
+            {can(user, 'audit_log.view') && (
               <Link to="/admin/audit-log" className="text-xs text-accent hover:underline">
                 Full audit log
               </Link>
@@ -154,7 +178,10 @@ const SETTINGS_FIELDS: FieldDef[] = [
   { name: 'accepting_projects', label: 'Currently accepting new projects', type: 'boolean', section: 'Brand' },
   { name: 'contact_email', label: 'Contact email', type: 'email', section: 'Contact details', help: 'Shown publicly and used for inquiry notifications.' },
   { name: 'careers_email', label: 'Careers email', type: 'email', section: 'Contact details' },
+  { name: 'availability_text', label: 'Availability message', type: 'text', section: 'Brand', help: 'Optional wording for the availability badge, e.g. "Booking projects for next month".' },
   { name: 'phone', label: 'Phone', type: 'text', section: 'Contact details' },
+  { name: 'whatsapp_number', label: 'WhatsApp number', type: 'text', section: 'Contact details', help: 'International format, e.g. +91 98765 43210. Shown on Start a Project.' },
+  { name: 'office_hours', label: 'Office hours', type: 'text', section: 'Contact details', help: 'e.g. "Mon–Fri, 10:00–18:00 IST".' },
   { name: 'address', label: 'Business address', type: 'textarea', wide: true, section: 'Contact details', help: 'Only publish a verified address.' },
   { name: 'social_links', label: 'Social links', type: 'links', wide: true, section: 'Contact details' },
   { name: 'footer_text', label: 'Footer description', type: 'textarea', wide: true, section: 'Footer' },
@@ -169,7 +196,7 @@ export function SettingsPage() {
   const { user } = useAuth()
   const qc = useQueryClient()
   const toast = useToast()
-  const canEdit = !!user?.permissions.settings
+  const canEdit = can(user, 'site_settings.manage_settings')
   const [values, setValues] = useState<Record<string, unknown>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const s = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api.get<Record<string, unknown>>('/admin/settings/') })
@@ -178,10 +205,16 @@ export function SettingsPage() {
   }, [s.data])
   const save = useMutation({
     mutationFn: () => {
-      const og = values.default_og_image as { id: number } | null
+      const mediaId = (k: string) => (values[k] as { id: number } | null | undefined)?.id ?? null
+      const { ui_text: _readOnly, ...rest } = values
+      void _readOnly
       return api.patch<Record<string, unknown>>('/admin/settings/', {
-        ...values,
-        default_og_image: og ? og.id : null,
+        ...rest,
+        default_og_image: mediaId('default_og_image'),
+        header_logo: mediaId('header_logo'),
+        footer_logo: mediaId('footer_logo'),
+        brand_mark: mediaId('brand_mark'),
+        fallback_image: mediaId('fallback_image'),
         social_links: ((values.social_links as { url?: string }[]) ?? []).filter((l) => l.url),
       })
     },
@@ -206,8 +239,8 @@ export function SettingsPage() {
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
       <PageHeader
-        title="Site settings"
-        description="Global brand, contact and SEO defaults."
+        title="Brand & contact details"
+        description="Company name, contact details, social links, footer wording and SEO defaults. Logos and default pictures are under Images → Website images."
         actions={canEdit ? <Button type="submit" size="sm" loading={save.isPending}>Save settings</Button> : undefined}
       />
       {!canEdit && <p className="mb-6 rounded-lg border border-line bg-mist px-5 py-3.5 text-sm text-ink-2">Only administrators can change site settings.</p>}
@@ -220,165 +253,6 @@ export function SettingsPage() {
         ))}
       </div>
     </form>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Users (SUPER_ADMIN)                                                 */
-/* ------------------------------------------------------------------ */
-
-interface AdminUser {
-  id: number
-  email: string
-  first_name: string
-  last_name: string
-  role: Role
-  is_active: boolean
-  last_login: string | null
-  date_joined: string
-}
-
-function UserForm({ user, onClose }: { user: AdminUser | null; onClose: () => void }) {
-  const qc = useQueryClient()
-  const toast = useToast()
-  const [v, setV] = useState({ email: user?.email ?? '', first_name: user?.first_name ?? '', last_name: user?.last_name ?? '', role: user?.role ?? 'EDITOR', is_active: user?.is_active ?? true, password: '' })
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const save = useMutation({
-    mutationFn: () => {
-      const body: Record<string, unknown> = { ...v }
-      if (!body.password) delete body.password
-      return user ? api.patch(`/admin/users/${user.id}/`, body) : api.post('/admin/users/', body)
-    },
-    onSuccess: () => {
-      toast.success(user ? 'User updated' : 'User created')
-      qc.invalidateQueries({ queryKey: ['admin', 'users'] })
-      onClose()
-    },
-    onError: (e) => {
-      setErrors(fieldErrors(e))
-      toast.error('Could not save', errorMessage(e))
-    },
-  })
-  const set = (k: string, val: unknown) => setV((s) => ({ ...s, [k]: val }))
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={user ? 'Edit administrator' : 'New administrator'}
-      footer={
-        <>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button size="sm" onClick={() => save.mutate()} loading={save.isPending}>
-            Save
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <FieldShell label="Email" required htmlFor="u-email" error={errors.email}>
-            <input id="u-email" type="email" className={inputCls} value={v.email} onChange={(e) => set('email', e.target.value)} />
-          </FieldShell>
-        </div>
-        <FieldShell label="First name" htmlFor="u-fn">
-          <input id="u-fn" className={inputCls} value={v.first_name} onChange={(e) => set('first_name', e.target.value)} />
-        </FieldShell>
-        <FieldShell label="Last name" htmlFor="u-ln">
-          <input id="u-ln" className={inputCls} value={v.last_name} onChange={(e) => set('last_name', e.target.value)} />
-        </FieldShell>
-        <FieldShell label="Role" htmlFor="u-role" error={errors.role}>
-          <select id="u-role" className={inputCls} value={v.role} onChange={(e) => set('role', e.target.value)}>
-            {(['EDITOR', 'ADMIN', 'SUPER_ADMIN'] as Role[]).map((r) => (
-              <option key={r} value={r}>
-                {roleLabel[r]}
-              </option>
-            ))}
-          </select>
-        </FieldShell>
-        <label className="flex items-center gap-2 pt-6 text-sm">
-          <input type="checkbox" className="size-4 accent-accent" checked={v.is_active} onChange={(e) => set('is_active', e.target.checked)} /> Active
-        </label>
-        <div className="sm:col-span-2">
-          <FieldShell label={user ? 'New password' : 'Initial password'} required={!user} htmlFor="u-pw" error={errors.password} help="At least 10 characters; avoid common passwords.">
-            <input id="u-pw" type="password" autoComplete="new-password" className={inputCls} value={v.password} onChange={(e) => set('password', e.target.value)} />
-          </FieldShell>
-        </div>
-        {errors.non_field_errors && <p className="text-sm text-danger sm:col-span-2">{errors.non_field_errors}</p>}
-      </div>
-    </Modal>
-  )
-}
-
-export function UsersPage() {
-  const { user: me } = useAuth()
-  const qc = useQueryClient()
-  const toast = useToast()
-  const [editing, setEditing] = useState<AdminUser | null | 'new'>(null)
-  const [deleting, setDeleting] = useState<AdminUser | null>(null)
-  const list = useQuery({ queryKey: ['admin', 'users'], queryFn: () => api.get<Paginated<AdminUser>>('/admin/users/', { page_size: 100 }) })
-  const remove = useMutation({
-    mutationFn: (u: AdminUser) => api.delete(`/admin/users/${u.id}/`),
-    onSuccess: () => {
-      toast.success('User deleted')
-      setDeleting(null)
-      qc.invalidateQueries({ queryKey: ['admin', 'users'] })
-    },
-    onError: (e) => toast.error('Delete failed', errorMessage(e)),
-  })
-  return (
-    <>
-      <PageHeader
-        title="Administrators"
-        description="Super admins manage everything. Admins manage content and submissions. Editors prepare drafts."
-        actions={<Button size="sm" icon="plus" onClick={() => setEditing('new')}>New user</Button>}
-      />
-      <div className="overflow-hidden rounded-xl border border-line bg-paper">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-raised text-xs font-semibold tracking-wide text-ink-2 uppercase">
-              <tr>
-                <th scope="col" className="px-5 py-3.5">User</th>
-                <th scope="col" className="px-5 py-3.5">Role</th>
-                <th scope="col" className="px-5 py-3.5">Status</th>
-                <th scope="col" className="px-5 py-3.5">Last login</th>
-                <th scope="col" className="px-5 py-3.5"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.isLoading ? (
-                <TableSkeleton cols={5} rows={3} />
-              ) : (
-                list.data?.results.map((u) => (
-                  <tr key={u.id} className="border-t border-line">
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium">{[u.first_name, u.last_name].filter(Boolean).join(' ') || u.email}</p>
-                      <p className="text-xs text-ink-2">{u.email}</p>
-                    </td>
-                    <td className="px-5 py-3.5">{roleLabel[u.role]}</td>
-                    <td className="px-5 py-3.5">{u.is_active ? <span className="text-success">Active</span> : <span className="text-ink-3">Inactive</span>}</td>
-                    <td className="px-5 py-3.5 text-ink-2">{formatDate(u.last_login, true)}</td>
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <button className="rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-mist" onClick={() => setEditing(u)}>
-                        Edit
-                      </button>
-                      {u.id !== me?.id && (
-                        <button className="rounded-md px-2.5 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft" onClick={() => setDeleting(u)}>
-                          Delete
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      {editing && <UserForm user={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-      <ConfirmDialog open={!!deleting} title="Delete user?" body={`${deleting?.email} will lose access immediately.`} confirmLabel="Delete" loading={remove.isPending} onConfirm={() => deleting && remove.mutate(deleting)} onClose={() => setDeleting(null)} />
-    </>
   )
 }
 

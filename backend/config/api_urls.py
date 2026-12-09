@@ -5,11 +5,16 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts import views as accounts
 from apps.careers import views as careers
+from apps.client_portal.urls import client_urlpatterns, staff_urlpatterns
 from apps.cms import views as cms
 from apps.inquiries import views as inquiries
+from apps.mailer import views as mailer
 from apps.media_library import views as media
+from apps.proposals.urls import public_urlpatterns as proposal_public_urlpatterns
+from apps.proposals.urls import staff_urlpatterns as proposal_staff_urlpatterns
 from apps.products import views as products
 from apps.projects import views as projects
+from apps.seo import views as seo
 from apps.services import views as services
 from apps.team import views as team
 
@@ -49,6 +54,8 @@ admin.register("legal", cms.LegalAdminViewSet, basename="admin-legal")
 admin.register("seo", cms.SEOAdminViewSet, basename="admin-seo")
 admin.register("audit-log", cms.AuditLogViewSet, basename="admin-audit")
 admin.register("users", accounts.UserAdminViewSet, basename="admin-user")
+admin.register("email-log", mailer.EmailLogViewSet, basename="admin-email-log")
+admin.register("email-suppressions", mailer.SuppressionViewSet, basename="admin-email-suppression")
 
 urlpatterns = [
     path("health/", cms.health, name="health"),
@@ -56,6 +63,7 @@ urlpatterns = [
     path("navigation/", cms.navigation, name="navigation"),
     path("pages/<slug:key>/", cms.page_detail, name="page-detail"),
     path("seo/", cms.seo_lookup, name="seo-lookup"),
+    path("seo/resolve/", seo.public_resolve, name="seo-resolve"),
     path("auth/csrf/", accounts.CsrfView.as_view(), name="auth-csrf"),
     path("auth/login/", accounts.LoginView.as_view(), name="auth-login"),
     path("auth/logout/", accounts.LogoutView.as_view(), name="auth-logout"),
@@ -63,8 +71,22 @@ urlpatterns = [
     path("auth/password/change/", accounts.PasswordChangeView.as_view(), name="auth-password-change"),
     path("auth/password/reset/", accounts.PasswordResetRequestView.as_view(), name="auth-password-reset"),
     path("auth/password/reset/confirm/", accounts.PasswordResetConfirmView.as_view(), name="auth-password-reset-confirm"),
+    # Amazon SNS -> SES delivery events (signature-verified; disabled until SES_SNS_TOPIC_ARN is set).
+    path("webhooks/ses/", mailer.ses_events_webhook, name="webhook-ses"),
+    path("admin/email-status/", mailer.EmailStatusView.as_view(), name="admin-email-status"),
     path("admin/dashboard/", cms.DashboardView.as_view(), name="admin-dashboard"),
     path("admin/settings/", cms.SiteSettingsAdminView.as_view(), name="admin-settings"),
+    path("admin/interface-text/", cms.InterfaceTextAdminView.as_view(), name="admin-interface-text"),
+    path("admin/image-slots/", cms.ImageSlotAdminView.as_view(), name="admin-image-slots"),
+    # SEO workspace (before the generic admin router so its paths are not read as ids).
+    path("admin/seo/", include("apps.seo.urls")),
+    # Client Portal: staff Client Management and the client-facing API.
+    path("admin/clients/", include(staff_urlpatterns)),
+    path("client/", include(client_urlpatterns)),
+    # Lead management (CRM) and proposals: staff APIs, plus token-based public proposal access.
+    path("admin/crm/", include("apps.crm.urls")),
+    path("admin/proposals/", include(proposal_staff_urlpatterns)),
+    path("proposal-access/", include(proposal_public_urlpatterns)),
     path("admin/", include(admin.urls)),
     path("", include(public.urls)),
 ]

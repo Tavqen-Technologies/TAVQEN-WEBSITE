@@ -418,8 +418,17 @@ class PermissionAndCrudTests(BaseAPITest):
         dash = c.get("/api/v1/admin/dashboard/").json()
         self.assertNotIn("inquiries", dash["counts"])
 
-    def test_admin_cannot_manage_users(self):
-        self.assertEqual(self.as_user(self.admin).get("/api/v1/admin/users/").status_code, 403)
+    def test_admin_manages_staff_but_not_super_admins(self):
+        # Team permission management: ADMIN manages staff accounts (users.manage), but only a
+        # super admin may create, change or delete super administrators.
+        c = self.as_user(self.admin)
+        self.assertEqual(c.get("/api/v1/admin/users/").status_code, 200)
+        res = c.post("/api/v1/admin/users/", {"email": "boss@example.com", "role": "SUPER_ADMIN", "password": "N3w-Editor-Password"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(c.patch(f"/api/v1/admin/users/{self.superadmin.pk}/", {"first_name": "X"}, format="json").status_code, 400)
+        self.assertEqual(c.delete(f"/api/v1/admin/users/{self.superadmin.pk}/").status_code, 403)
+        self.assertEqual(c.patch(f"/api/v1/admin/users/{self.editor.pk}/", {"first_name": "Ed"}, format="json").status_code, 200)
+        self.assertEqual(self.as_user(self.editor).get("/api/v1/admin/users/").status_code, 403)
 
     def test_superadmin_manages_users(self):
         c = self.as_user(self.superadmin)

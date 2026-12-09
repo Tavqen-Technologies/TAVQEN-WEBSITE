@@ -1,0 +1,7 @@
+{% autoescape off %}{% if heading %}{{ heading }}
+
+{% endif %}{{ body }}
+{% if cta_url %}
+{{ cta_label|default:"Open" }}: {{ cta_url }}
+{% endif %}
+{% include "mailer/_footer.txt" %}{% endautoescape %}

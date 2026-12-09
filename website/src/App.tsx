@@ -11,6 +11,7 @@ import HomePage from './pages/public/HomePage'
 
 // Route-level code splitting: every page except Home is its own chunk.
 const WhatWeBuildPage = lazy(() => import('./pages/public/WhatWeBuildPage'))
+const ServiceDetailPage = lazy(() => import('./pages/public/ServiceDetailPage'))
 const ProductsPage = lazy(() => import('./pages/public/ProductsPage'))
 const ProductDetailPage = lazy(() => import('./pages/public/ProductDetailPage'))
 const ProjectsPage = lazy(() => import('./pages/public/ProjectsPage'))
@@ -22,6 +23,9 @@ const ContactPage = lazy(() => import('./pages/public/ContactPage'))
 const LegalPage = lazy(() => import('./pages/public/LegalPage'))
 const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'))
 const AdminApp = lazy(() => import('./admin/AdminApp'))
+const ClientApp = lazy(() => import('./client/ClientApp'))
+// Private, token-based proposal page: no site chrome, noindex (see ProposalViewPage).
+const ProposalViewPage = lazy(() => import('./pages/public/ProposalViewPage'))
 
 export function createQueryClient() {
   return new QueryClient({
@@ -48,9 +52,33 @@ export function AppRoutes() {
           </Suspense>
         }
       />
+      {/* Client Portal: separate layout, auth context and chunk. */}
+      <Route
+        path="/client/*"
+        element={
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center bg-mist">
+                <BrandLoader label="Loading client portal" />
+              </div>
+            }
+          >
+            <ClientApp />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/proposal/:token"
+        element={
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-mist"><BrandLoader label="Loading proposal" /></div>}>
+            <ProposalViewPage />
+          </Suspense>
+        }
+      />
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
         <Route path="what-we-build" element={<WhatWeBuildPage />} />
+        <Route path="what-we-build/:slug" element={<ServiceDetailPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:slug" element={<ProductDetailPage />} />
         <Route path="projects" element={<ProjectsPage />} />

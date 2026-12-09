@@ -3,6 +3,7 @@
  * render tables and forms from these definitions; permissions are still
  * enforced by the Django API.
  */
+import { SECTION_LAYOUTS } from '../lib/sectionKeys'
 
 export type FieldType =
   | 'text'
@@ -17,6 +18,8 @@ export type FieldType =
   | 'slug'
   | 'tags'
   | 'items'
+  | 'stats'
+  | 'steps'
   | 'links'
   | 'downloads'
   | 'media'
@@ -39,6 +42,18 @@ export interface FieldDef {
   section?: string
   wide?: boolean
   placeholder?: string
+  /** Extra editable keys for 'items' rows (title + description are always shown). */
+  itemFields?: ItemColumn[]
+  /** media fields: library category to open/upload into, and what shows when empty. */
+  mediaCategory?: string
+  builtIn?: string
+}
+
+export interface ItemColumn {
+  key: string
+  label: string
+  /** 'list' = one entry per line, stored as a string array */
+  type?: 'text' | 'textarea' | 'url' | 'list'
 }
 
 export interface ColumnDef {
@@ -61,14 +76,25 @@ export interface ResourceDef {
   previewPath?: (row: Record<string, unknown>) => string | null
   description?: string
   canCreate?: boolean
-  adminOnlyWrite?: boolean
+}
+
+/** Backend permission resource of each screen (backend/apps/core/access.py RESOURCES). */
+const PERMISSION_RESOURCE: Record<string, string> = {
+  products: 'products', 'product-updates': 'products', 'product-categories': 'product_categories',
+  projects: 'projects', 'case-studies': 'projects', 'project-categories': 'project_categories',
+  services: 'services', team: 'team', careers: 'careers', faqs: 'faqs', legal: 'legal', navigation: 'navigation',
+}
+
+/** `perm(def, 'edit')` -> "services.edit" */
+export function perm(def: Pick<ResourceDef, 'key'>, action: 'view' | 'create' | 'edit' | 'delete' | 'publish'): string {
+  return `${PERMISSION_RESOURCE[def.key] ?? def.key}.${action}`
 }
 
 const STATUS_COL: ColumnDef = { key: 'status', label: 'Status', kind: 'status' }
 const UPDATED_COL: ColumnDef = { key: 'updated_at', label: 'Updated', kind: 'date' }
 const seo: FieldDef[] = [
-  { name: 'seo_title', label: 'SEO title', type: 'text', section: 'SEO', help: 'Up to 70 characters. Defaults to the title.' },
-  { name: 'seo_description', label: 'SEO description', type: 'textarea', section: 'SEO', help: 'Up to 180 characters.' },
+  { name: 'seo_title', label: 'SEO title', type: 'text', section: 'SEO', help: 'Default search title (falls back to the name). SEO → Page optimization can override it with a reviewed version.' },
+  { name: 'seo_description', label: 'SEO description', type: 'textarea', section: 'SEO', help: 'Default meta description (falls back to the summary). SEO → Page optimization can override it.' },
 ]
 const publishing: FieldDef[] = [{ name: 'display_order', label: 'Display order', type: 'number', section: 'Publishing', help: 'Lower numbers appear first.' }]
 
@@ -118,7 +144,8 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: 'accent_color', label: 'Accent colour', type: 'color' },
       // Home page featuring is chosen in Pages & sections → Home → featured_products (one place, with ordering).
       { name: 'platforms', label: 'Supported platforms', type: 'tags', wide: true, placeholder: 'Windows, macOS…' },
-      { name: 'features', label: 'Features', type: 'items', wide: true, section: 'Details' },
+      { name: 'features', label: 'Features', type: 'items', wide: true, section: 'Details', itemFields: [{ key: 'icon', label: 'Icon name (optional)' }, { key: 'benefit', label: 'User benefit (optional)' }] },
+      { name: 'stats', label: 'Key facts', type: 'stats', wide: true, section: 'Details', help: 'Up to 6 short facts shown as tiles (e.g. "Android" / "Platform"). Verified facts only.' },
       { name: 'download_links', label: 'Official download links', type: 'downloads', wide: true, section: 'Details', help: 'Only links marked verified are ever shown publicly.' },
       { name: 'website_url', label: 'Product website', type: 'url', section: 'Details' },
       { name: 'logo', label: 'Logo', type: 'media', section: 'Media' },
@@ -152,7 +179,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/product-categories/',
     titleKey: 'name',
     publishable: false,
-    adminOnlyWrite: true,
     columns: [{ key: 'name', label: 'Name' }, { key: 'slug', label: 'Slug' }, { key: 'product_count', label: 'Products' }, { key: 'display_order', label: 'Order' }],
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
@@ -185,8 +211,10 @@ export const RESOURCES: Record<string, ResourceDef> = {
     previewPath: (r) => `/projects/${r.slug}`,
     fields: [
       { name: 'title', label: 'Title', type: 'text', required: true },
+      { name: 'short_title', label: 'Short title', type: 'text', help: 'Used on selectors and chips. Falls back to the title.' },
       { name: 'slug', label: 'Slug', type: 'slug' },
       { name: 'summary', label: 'Summary', type: 'textarea', wide: true },
+      { name: 'accent_color', label: 'Accent colour', type: 'color' },
       { name: 'kind', label: 'Project type', type: 'select', options: [{ value: 'client', label: 'Client project' }, { value: 'internal', label: 'Internal project' }, { value: 'experimental', label: 'Experimental project' }] },
       { name: 'progress', label: 'Stage', type: 'select', options: [{ value: 'completed', label: 'Completed' }, { value: 'in_development', label: 'In development' }] },
       { name: 'category', label: 'Category', type: 'relation', endpoint: '/admin/project-categories/', labelKey: 'name' },
@@ -198,6 +226,8 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: 'challenge', label: 'Challenge', type: 'textarea', wide: true, section: 'Case study' },
       { name: 'solution', label: 'Solution', type: 'textarea', wide: true, section: 'Case study' },
       { name: 'results', label: 'Results', type: 'textarea', wide: true, section: 'Case study', help: 'Verified outcomes only.' },
+      { name: 'impact', label: 'Impact statement', type: 'text', wide: true, section: 'Case study', help: 'One verified sentence shown in the hero. Leave blank if not verified.' },
+      { name: 'stats', label: 'Key facts', type: 'stats', wide: true, section: 'Case study', help: 'Up to 6 verified facts shown as tiles.' },
       { name: 'live_url', label: 'Live demo URL', type: 'url', section: 'Links' },
       { name: 'repository_url', label: 'Repository URL', type: 'url', section: 'Links' },
       { name: 'cover', label: 'Cover image', type: 'media', section: 'Media' },
@@ -228,7 +258,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/project-categories/',
     titleKey: 'name',
     publishable: false,
-    adminOnlyWrite: true,
     columns: [{ key: 'name', label: 'Name' }, { key: 'slug', label: 'Slug' }, { key: 'project_count', label: 'Projects' }, { key: 'display_order', label: 'Order' }],
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
@@ -245,13 +274,27 @@ export const RESOURCES: Record<string, ResourceDef> = {
     titleKey: 'title',
     publishable: true,
     columns: [{ key: 'title', label: 'Title' }, { key: 'icon', label: 'Icon', kind: 'badge' }, { key: 'display_order', label: 'Order' }, STATUS_COL, UPDATED_COL],
-    previewPath: (r) => `/what-we-build#${r.slug}`,
+    previewPath: (r) => `/what-we-build/${r.slug}`,
     fields: [
       { name: 'title', label: 'Title', type: 'text', required: true },
-      { name: 'slug', label: 'Slug', type: 'slug' },
+      { name: 'short_title', label: 'Short title', type: 'text', help: 'Used on tabs and the service switcher. Falls back to the title.' },
+      { name: 'slug', label: 'Slug', type: 'slug', help: 'Detail page: /what-we-build/<slug>.' },
       { name: 'summary', label: 'Summary', type: 'textarea', wide: true },
       { name: 'description', label: 'Description', type: 'textarea', wide: true },
-      { name: 'icon', label: 'Icon', type: 'select', options: ['web', 'mobile', 'software', 'game', 'design', 'api', 'cloud', 'product'].map((v) => ({ value: v, label: v })) },
+      { name: 'icon', label: 'Icon', type: 'select', options: ['web', 'mobile', 'software', 'game', 'design', 'api', 'cloud', 'product', 'ai'].map((v) => ({ value: v, label: v })) },
+      { name: 'visual_type', label: 'Illustration', type: 'select', options: [{ value: 'mobile', label: 'Mobile app' }, { value: 'web', label: 'Web dashboard' }, { value: 'ai', label: 'AI / automation' }, { value: 'software', label: 'Software / terminal' }, { value: 'game', label: 'Game' }], help: 'Decorative illustration. Blank = chosen from the icon.' },
+      { name: 'badge', label: 'Badge', type: 'text', help: 'Short label, e.g. "Most requested". No unverified claims.' },
+      { name: 'tagline', label: 'Tagline', type: 'text', wide: true },
+      { name: 'cta_label', label: 'Button label', type: 'text', help: 'Defaults to "Start a Project".' },
+      { name: 'overview', label: 'Overview', type: 'textarea', wide: true, section: 'Detail page' },
+      { name: 'challenge', label: 'The challenge', type: 'textarea', wide: true, section: 'Detail page' },
+      { name: 'solution', label: 'How we engineer it', type: 'textarea', wide: true, section: 'Detail page' },
+      { name: 'features', label: 'Highlights', type: 'tags', wide: true, section: 'Detail page', help: 'Short bullet points shown on service cards (max 4 are shown).' },
+      { name: 'metrics', label: 'Key facts', type: 'stats', wide: true, section: 'Detail page', help: 'Up to 6 verified facts shown as tiles.' },
+      { name: 'process', label: 'Process steps', type: 'steps', wide: true, section: 'Detail page' },
+      { name: 'timeline', label: 'Typical timeline', type: 'text', section: 'Detail page', help: 'e.g. "6–12 weeks". Leave blank if it varies.' },
+      { name: 'engagement_model', label: 'Engagement model', type: 'text', section: 'Detail page' },
+      { name: 'related_services', label: 'Related services', type: 'relationMulti', endpoint: '/admin/services/', labelKey: 'title', wide: true, section: 'Detail page', help: 'Up to 3 are shown publicly.' },
       { name: 'image', label: 'Image', type: 'media' },
       { name: 'technologies', label: 'Technologies', type: 'tags', wide: true },
       { name: 'deliverables', label: 'Deliverables', type: 'items', wide: true },
@@ -293,7 +336,11 @@ export const RESOURCES: Record<string, ResourceDef> = {
     fields: [
       { name: 'title', label: 'Title', type: 'text', required: true },
       { name: 'slug', label: 'Slug', type: 'slug' },
+      { name: 'code', label: 'Role code', type: 'text', help: 'Optional reference, e.g. ENG-01.' },
       { name: 'department', label: 'Department', type: 'text' },
+      { name: 'experience', label: 'Experience', type: 'text', help: 'e.g. "2+ years".' },
+      { name: 'compensation', label: 'Compensation', type: 'text', help: 'Only publish a range that has been approved.' },
+      { name: 'tech_stack', label: 'Tech stack', type: 'tags', wide: true },
       { name: 'location', label: 'Location', type: 'text' },
       { name: 'employment_type', label: 'Employment type', type: 'select', options: [{ value: 'full_time', label: 'Full-time' }, { value: 'part_time', label: 'Part-time' }, { value: 'contract', label: 'Contract' }, { value: 'internship', label: 'Internship' }] },
       { name: 'workplace', label: 'Workplace', type: 'select', options: [{ value: 'onsite', label: 'On-site' }, { value: 'hybrid', label: 'Hybrid' }, { value: 'remote', label: 'Remote' }] },
@@ -329,7 +376,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/legal/',
     titleKey: 'title',
     publishable: true,
-    adminOnlyWrite: true,
     columns: [{ key: 'title', label: 'Title' }, { key: 'slug', label: 'Slug' }, { key: 'effective_date', label: 'Effective', kind: 'date' }, STATUS_COL],
     previewPath: (r) => `/legal/${r.slug}`,
     fields: [
@@ -347,7 +393,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     endpoint: '/admin/navigation/',
     titleKey: 'label',
     publishable: false,
-    adminOnlyWrite: true,
     columns: [{ key: 'label', label: 'Label' }, { key: 'url', label: 'URL' }, { key: 'location', label: 'Location', kind: 'badge' }, { key: 'group', label: 'Footer group' }, { key: 'display_order', label: 'Order' }, { key: 'is_active', label: 'Active', kind: 'bool' }],
     filters: [{ name: 'location', label: 'Location', options: [{ value: 'header', label: 'Header' }, { value: 'footer', label: 'Footer' }, { value: 'legal', label: 'Footer legal row' }] }],
     fields: [
@@ -355,53 +400,64 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: 'url', label: 'URL', type: 'text', required: true, help: 'Internal path like /about, or a full https:// URL.' },
       { name: 'location', label: 'Location', type: 'select', options: [{ value: 'header', label: 'Header' }, { value: 'footer', label: 'Footer' }, { value: 'legal', label: 'Footer legal row' }] },
       { name: 'group', label: 'Footer group', type: 'text', help: 'Column heading for footer links.' },
+      { name: 'badge', label: 'Badge', type: 'text', help: 'Optional small label next to the link (e.g. "Hiring").' },
       { name: 'display_order', label: 'Display order', type: 'number' },
       { name: 'is_active', label: 'Active', type: 'boolean' },
       { name: 'open_in_new_tab', label: 'Open in new tab', type: 'boolean' },
     ],
   },
-  seo: {
-    key: 'seo',
-    label: 'SEO overrides',
-    singular: 'SEO override',
-    endpoint: '/admin/seo/',
-    titleKey: 'path',
-    publishable: false,
-    adminOnlyWrite: true,
-    description: 'Override the title, description or social image for any URL path.',
-    columns: [{ key: 'path', label: 'Path' }, { key: 'title', label: 'Title' }, { key: 'noindex', label: 'Noindex', kind: 'bool' }, UPDATED_COL],
-    fields: [
-      { name: 'path', label: 'Path', type: 'text', required: true, placeholder: '/products/tavqen-pdf' },
-      { name: 'title', label: 'Title', type: 'text' },
-      { name: 'description', label: 'Description', type: 'textarea', wide: true },
-      { name: 'canonical_url', label: 'Canonical URL', type: 'url' },
-      { name: 'og_image', label: 'Social image', type: 'media' },
-      { name: 'noindex', label: 'Hide from search engines', type: 'boolean' },
-    ],
-  },
 }
 
 export const PAGE_FIELDS: FieldDef[] = [
-  { name: 'title', label: 'Page name', type: 'text', required: true },
-  { name: 'hero_eyebrow', label: 'Hero eyebrow', type: 'text' },
-  { name: 'hero_title', label: 'Hero headline', type: 'text', wide: true },
-  { name: 'hero_subtitle', label: 'Hero supporting text', type: 'textarea', wide: true },
-  { name: 'hero_cta_label', label: 'Primary button label', type: 'text' },
-  { name: 'hero_cta_url', label: 'Primary button link', type: 'text' },
-  { name: 'hero_secondary_label', label: 'Secondary button label', type: 'text' },
-  { name: 'hero_secondary_url', label: 'Secondary button link', type: 'text' },
+  { name: 'title', label: 'Browser-tab title', type: 'text', required: true, section: 'SEO', help: 'Used in the browser tab and search results when no SEO title is set. The page’s name in the site menu is set in Header & footer menus.' },
+  { name: 'hero_eyebrow', label: 'Small label above the heading', type: 'text' },
+  { name: 'hero_title', label: 'Main heading', type: 'text', wide: true },
+  { name: 'hero_highlight', label: 'Highlighted words', type: 'text', wide: true, help: 'Shown after the main heading in the blue brand colour.' },
+  { name: 'hero_subtitle', label: 'Description', type: 'textarea', wide: true },
+  { name: 'hero_cta_label', label: 'Button text', type: 'text' },
+  { name: 'hero_cta_url', label: 'Button link', type: 'text', help: 'A page such as /contact, or a full https:// address.' },
+  { name: 'hero_secondary_label', label: 'Second button text', type: 'text' },
+  { name: 'hero_secondary_url', label: 'Second button link', type: 'text' },
   { name: 'og_image', label: 'Social sharing image', type: 'media', section: 'SEO' },
   ...seo,
 ]
 
 export const SECTION_FIELDS: FieldDef[] = [
-  { name: 'eyebrow', label: 'Eyebrow', type: 'text' },
-  { name: 'title', label: 'Title', type: 'text', wide: true },
-  { name: 'body', label: 'Body', type: 'textarea', wide: true },
-  { name: 'items', label: 'Items', type: 'items', wide: true },
-  { name: 'cta_label', label: 'Button label', type: 'text' },
+  {
+    name: 'layout',
+    label: 'Layout',
+    type: 'select',
+    options: [{ value: '', label: 'Not shown (no layout chosen)' }, ...SECTION_LAYOUTS.map((l) => ({ value: l.value, label: l.label }))],
+    help: SECTION_LAYOUTS.map((l) => `${l.label}: ${l.hint}`).join(' · '),
+    wide: true,
+  },
+  { name: 'eyebrow', label: 'Small label above the heading', type: 'text' },
+  { name: 'title', label: 'Heading', type: 'text', wide: true },
+  { name: 'highlight', label: 'Highlighted words', type: 'text', wide: true, help: 'Shown after the heading in the blue brand colour.' },
+  { name: 'body', label: 'Description', type: 'textarea', wide: true },
+  {
+    name: 'items',
+    label: 'List items (cards, steps, questions…)',
+    type: 'items',
+    wide: true,
+    itemFields: [
+      { key: 'icon', label: 'Icon (e.g. check, globe, sparkles)' },
+      { key: 'eyebrow', label: 'Small label' },
+      { key: 'badge', label: 'Badge' },
+      { key: 'category', label: 'Category' },
+      { key: 'url', label: 'Link (optional)' },
+      { key: 'tag', label: 'Tag / link label' },
+      { key: 'points', label: 'Bullet points', type: 'list' },
+    ],
+    help: 'Optional fields are used only by layouts that show them.',
+  },
+  { name: 'cta_label', label: 'Button text', type: 'text' },
   { name: 'cta_url', label: 'Button link', type: 'text' },
-  { name: 'image', label: 'Image', type: 'media' },
-  { name: 'display_order', label: 'Order', type: 'number' },
-  { name: 'is_visible', label: 'Visible on site', type: 'boolean' },
+  { name: 'secondary_label', label: 'Second button text', type: 'text' },
+  { name: 'secondary_url', label: 'Second button link', type: 'text' },
+  { name: 'note', label: 'Small note', type: 'text', wide: true, help: 'Short caption under the buttons.' },
+  { name: 'image', label: 'Desktop image', type: 'media', help: 'Used by layouts that show an image. Its alternative text is set in the media library.', mediaCategory: 'illustrations' },
+  { name: 'mobile_image', label: 'Mobile image', type: 'media', help: 'Optional version for phones (under 640 px wide). If empty, the desktop image is used.', mediaCategory: 'illustrations' },
+  { name: 'media', label: 'Gallery', type: 'gallery', readKey: 'media_items', wide: true, help: 'Images for layouts that show a gallery (e.g. the home showcase). Use genuine Tavqen screenshots only.' },
+  { name: 'is_visible', label: 'Show section', type: 'boolean' },
 ]

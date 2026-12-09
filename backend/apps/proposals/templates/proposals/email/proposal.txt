@@ -1,0 +1,18 @@
+{% autoescape off %}Hello{% if client_name %} {{ client_name }}{% endif %},
+
+Thank you for the opportunity to work with {% if client_company %}{{ client_company }}{% else %}you{% endif %}. Our proposal for "{{ title }}" is ready for your review.
+{% if message %}
+{{ message }}
+{% endif %}
+Proposal: {{ number }} (version {{ version }}){% if total %}
+Total: {{ total }}{% if has_recurring %} plus the recurring charges listed in the proposal{% endif %}{% endif %}{% if valid_until %}
+Valid until: {{ valid_until|date:"j F Y" }}{% endif %}
+
+Review the proposal:
+{{ link }}
+
+Next step: open the proposal to read the scope, timeline and pricing. You can accept it, decline it or ask us a question from the same page - no account is needed.{% if attached %} A PDF copy ({{ filename }}) is attached for your records.{% endif %}
+
+This personal link works until {{ link_expires_at|date:"j F Y" }}. Please do not forward this email: anyone with the link can view and respond to the proposal. Questions? Simply reply to this message.
+
+{% include "mailer/_footer.txt" %}{% endautoescape %}

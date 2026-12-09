@@ -25,6 +25,31 @@ class SiteSettings(TimeStampedModel):
     default_og_image = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     google_site_verification = models.CharField(max_length=120, blank=True)
     accepting_projects = models.BooleanField(default=True)
+    # Public-site contact channels and status line (redesign). Leave blank to hide.
+    whatsapp_number = models.CharField(
+        max_length=40, blank=True, help_text="International format, e.g. +91 98765 43210. Used for the WhatsApp button."
+    )
+    office_hours = models.CharField(max_length=160, blank=True, help_text="e.g. Mon - Fri, 9:30 AM - 7:00 PM IST")
+    availability_text = models.CharField(
+        max_length=120, blank=True, help_text="Footer status line shown while accepting projects, e.g. Accepting new projects"
+    )
+    # Replaceable brand imagery. Empty = the built-in brand files shipped with the site.
+    header_logo = models.ForeignKey(
+        MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Logo in the site header (wide wordmark).",
+    )
+    footer_logo = models.ForeignKey(
+        MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Logo in the footer. Falls back to the header logo.",
+    )
+    brand_mark = models.ForeignKey(
+        MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Square brand mark (e.g. the About page logo card).",
+    )
+    fallback_image = models.ForeignKey(
+        MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Shown when a product, project or service has no image of its own.",
+    )
 
     class Meta:
         verbose_name = "site settings"
@@ -64,6 +89,7 @@ class NavigationItem(TimeStampedModel):
     display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     open_in_new_tab = models.BooleanField(default=False)
+    badge = models.CharField(max_length=20, blank=True, help_text="Optional short tag shown next to a footer link, e.g. New")
 
     class Meta:
         ordering = ["location", "group", "display_order", "id"]
@@ -81,6 +107,7 @@ class PageKey(models.TextChoices):
     ABOUT = "about", "About"
     CAREERS = "careers", "Careers"
     CONTACT = "contact", "Contact"
+    NOT_FOUND = "not-found", "Page not found (404)"
 
 
 class PageContent(PublishableModel, SeoFieldsMixin):
@@ -90,6 +117,9 @@ class PageContent(PublishableModel, SeoFieldsMixin):
     title = models.CharField(max_length=120)
     hero_eyebrow = models.CharField(max_length=80, blank=True)
     hero_title = models.CharField(max_length=200, blank=True)
+    hero_highlight = models.CharField(
+        max_length=120, blank=True, help_text="Optional words shown after the headline in the brand gradient."
+    )
     hero_subtitle = models.TextField(blank=True)
     hero_cta_label = models.CharField(max_length=60, blank=True)
     hero_cta_url = models.CharField(max_length=300, blank=True)
@@ -107,8 +137,24 @@ class PageContent(PublishableModel, SeoFieldsMixin):
 class PageSection(TimeStampedModel):
     """A named content block within a page (e.g. home 'philosophy')."""
 
+    class Layout(models.TextChoices):
+        # Built-in: the page's own design places and styles this section by its key.
+        BUILT_IN = "", "Built into the page design"
+        # Approved reusable layouts for sections added in the CMS (shown after the page's own sections).
+        TEXT = "text", "Text"
+        IMAGE_TEXT = "image_text", "Image and text"
+        TEXT_IMAGE = "text_image", "Text and image"
+        CARDS = "cards", "Card grid"
+        STATS = "stats", "Statistics"
+        STEPS = "steps", "Process steps / timeline"
+        GALLERY = "gallery", "Image gallery"
+        LOGOS = "logos", "Logo collection"
+        FAQ = "faq", "Questions and answers"
+        CTA = "cta", "Call to action"
+
     page = models.ForeignKey(PageContent, on_delete=models.CASCADE, related_name="sections")
     key = models.SlugField(max_length=60)
+    layout = models.CharField(max_length=20, choices=Layout.choices, default=Layout.BUILT_IN, blank=True)
     eyebrow = models.CharField(max_length=80, blank=True)
     title = models.CharField(max_length=200, blank=True)
     body = models.TextField(blank=True)
@@ -117,7 +163,16 @@ class PageSection(TimeStampedModel):
     )
     cta_label = models.CharField(max_length=60, blank=True)
     cta_url = models.CharField(max_length=300, blank=True)
+    # Redesign additions: gradient phrase after the title, a second button and a small note.
+    highlight = models.CharField(max_length=120, blank=True, help_text="Optional words shown after the title in the brand gradient.")
+    secondary_label = models.CharField(max_length=60, blank=True)
+    secondary_url = models.CharField(max_length=300, blank=True)
+    note = models.CharField(max_length=240, blank=True)
     image = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    mobile_image = models.ForeignKey(
+        MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Optional image for small screens. Falls back to the main image.",
+    )
     display_order = models.PositiveIntegerField(default=0)
     is_visible = models.BooleanField(default=True)
     # Real product records shown by a section (used by home/featured_products),
@@ -153,6 +208,44 @@ class SectionProduct(models.Model):
         return f"{self.section} → {self.product_id} (#{self.position})"
 
 
+class SectionMedia(models.Model):
+    """Ordered images shown by a section (e.g. the home hero showcase strip)."""
+
+    section = models.ForeignKey(PageSection, on_delete=models.CASCADE, related_name="media_items")
+    media = models.ForeignKey(MediaAsset, on_delete=models.CASCADE, related_name="+")
+    caption = models.CharField(max_length=240, blank=True)
+    display_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "id"]
+        constraints = [models.UniqueConstraint(fields=["section", "media"], name="unique_media_per_section")]
+
+    def __str__(self) -> str:
+        return f"{self.section} image #{self.display_order}"
+
+
+class InterfaceText(TimeStampedModel):
+    """
+    An administrator's wording for one piece of interface text (button labels,
+    empty states, form labels, confirmation messages...).
+
+    The catalogue of keys and their default wording lives with the public site
+    (website/src/lib/uiText.ts); only edited wording is stored here, so a blank
+    or deleted row simply restores the default.
+    """
+
+    key = models.CharField(max_length=120, unique=True)
+    value = models.TextField(max_length=2000)
+
+    class Meta:
+        ordering = ["key"]
+        verbose_name = "interface text"
+        verbose_name_plural = "interface text"
+
+    def __str__(self) -> str:
+        return self.key
+
+
 class FAQ(PublishableModel):
     question = models.CharField(max_length=240)
     answer = models.TextField()
@@ -179,24 +272,138 @@ class LegalPage(SluggedMixin, PublishableModel, SeoFieldsMixin):
 
 
 class SEOSettings(TimeStampedModel):
-    """Per-route SEO overrides (e.g. /products/tavqen-pdf)."""
+    """
+    Page-level SEO for one public path (e.g. /products/tavqen-pdf).
+
+    The editable fields are the *working copy*. What the public site uses is
+    ``live`` - a snapshot taken when an administrator publishes the SEO
+    change - so drafts and changes awaiting review never reach crawlers.
+    """
+
+    class Workflow(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        NEEDS_REVIEW = "needs_review", "Needs review"
+        APPROVED = "approved", "Approved"
+        PUBLISHED = "published", "Published"
+
+    class ImagePreview(models.TextChoices):
+        DEFAULT = "", "Default"
+        NONE = "none", "None"
+        STANDARD = "standard", "Standard"
+        LARGE = "large", "Large"
+
+    class OgType(models.TextChoices):
+        DEFAULT = "", "Default"
+        WEBSITE = "website", "website"
+        ARTICLE = "article", "article"
+
+    class TwitterCard(models.TextChoices):
+        DEFAULT = "", "Default"
+        SUMMARY = "summary", "Summary"
+        LARGE = "summary_large_image", "Summary with large image"
 
     path = models.CharField(max_length=300, unique=True, help_text="Path beginning with /")
-    title = models.CharField(max_length=70, blank=True)
-    description = models.CharField(max_length=180, blank=True)
+    # Search appearance (no hard display limits: guidance is shown in the editor).
+    title = models.CharField(max_length=200, blank=True)
+    description = models.CharField(max_length=400, blank=True)
     canonical_url = models.URLField(blank=True)
     og_image = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Editorial planning only - never rendered as a meta keywords tag.
+    focus_keyword = models.CharField(max_length=120, blank=True)
+    secondary_keywords = models.JSONField(default=list, blank=True)
+    notes = models.TextField(blank=True)
+    # Indexing directives.
     noindex = models.BooleanField(default=False)
+    nofollow = models.BooleanField(default=False)
+    max_snippet = models.IntegerField(null=True, blank=True, help_text="-1 = no limit, 0 = no snippet")
+    max_image_preview = models.CharField(max_length=10, choices=ImagePreview.choices, default="", blank=True)
+    max_video_preview = models.IntegerField(null=True, blank=True, help_text="Seconds; -1 = no limit")
+    # Social sharing.
+    og_title = models.CharField(max_length=200, blank=True)
+    og_description = models.CharField(max_length=400, blank=True)
+    og_type = models.CharField(max_length=10, choices=OgType.choices, default="", blank=True)
+    twitter_card = models.CharField(max_length=20, choices=TwitterCard.choices, default="", blank=True)
+    twitter_title = models.CharField(max_length=200, blank=True)
+    twitter_description = models.CharField(max_length=400, blank=True)
+    twitter_image = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Validated JSON-LD added to (or replacing same-type) generated schema.
+    custom_json_ld = models.JSONField(null=True, blank=True)
+    # Workflow.
+    workflow_status = models.CharField(max_length=14, choices=Workflow.choices, default=Workflow.DRAFT, db_index=True)
+    live = models.JSONField(default=dict, blank=True)
+    assigned_to = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="seo_assignments"
+    )
+    created_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    updated_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    # Fields copied into ``live`` on publish.
+    SNAPSHOT_FIELDS = (
+        "title", "description", "canonical_url", "og_image_id", "noindex", "nofollow", "max_snippet",
+        "max_image_preview", "max_video_preview", "og_title", "og_description", "og_type", "twitter_card",
+        "twitter_title", "twitter_description", "twitter_image_id", "custom_json_ld",
+    )
 
     class Meta:
         ordering = ["path"]
-        verbose_name = "SEO override"
-        verbose_name_plural = "SEO overrides"
+        verbose_name = "Page SEO"
+        verbose_name_plural = "Page SEO"
 
     def __str__(self) -> str:
         return self.path
 
+    @staticmethod
+    def normalize_path(value: str) -> str:
+        p = "/" + (value or "").strip().split("?")[0].split("#")[0].lstrip("/")
+        return p.rstrip("/") or "/"
+
     def save(self, *args, **kwargs):
-        p = "/" + (self.path or "").strip().lstrip("/")
-        self.path = p.rstrip("/") or "/"
+        self.path = self.normalize_path(self.path)
         super().save(*args, **kwargs)
+
+    def snapshot(self) -> dict:
+        return {f: getattr(self, f) for f in self.SNAPSHOT_FIELDS}
+
+    def working_differs_from_live(self) -> bool:
+        if not self.live:
+            return True
+        return any(self.live.get(f) != getattr(self, f) for f in self.SNAPSHOT_FIELDS)
+
+
+class ImageSlot(TimeStampedModel):
+    """
+    The image an administrator chose for one fixed visual location of the site
+    (a page hero illustration, a default card cover, a hero background...).
+
+    The catalogue of slots, their names and their built-in defaults lives with the
+    public site (website/src/lib/imageSlots.ts). Only a chosen replacement is stored
+    here: deleting the row restores the built-in default.
+    """
+
+    key = models.CharField(max_length=80, unique=True)
+    image = models.ForeignKey("media_library.MediaAsset", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    mobile_image = models.ForeignKey(
+        "media_library.MediaAsset", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Optional version for small screens.",
+    )
+
+    class Fit(models.TextChoices):
+        DEFAULT = "", "Design default"
+        COVER = "cover", "Fill the frame (may crop)"
+        CONTAIN = "contain", "Show the whole image"
+        NATURAL = "natural", "Natural size (never enlarged)"
+
+    fit = models.CharField(max_length=10, choices=Fit.choices, blank=True, default="")
+    # "center", "top", "bottom", "left", "right" or a focal point such as "30% 70%"; blank = design default.
+    position = models.CharField(max_length=12, blank=True, default="")
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self) -> str:
+        return self.key

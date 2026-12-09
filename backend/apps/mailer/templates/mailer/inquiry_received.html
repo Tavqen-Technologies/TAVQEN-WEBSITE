@@ -1,0 +1,14 @@
+{% extends "mailer/base.html" %}
+{% block content %}
+<p style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#17212B;">We have received your message</p>
+<p style="margin:0 0 14px;">Hi {{ name }},</p>
+<p style="margin:0 0 14px;">Thank you for contacting {{ site_name }}. Your {{ inquiry_type }} has reached our team and we will reply to you at this address.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#F4F8FA;border-radius:8px;">
+  <tr><td style="padding:14px 18px;font-size:14px;line-height:1.7;">
+    <strong>Reference:</strong> {{ reference }}{% if services %}<br><strong>Interested in:</strong> {{ services }}{% endif %}
+  </td></tr>
+</table>
+<p style="margin:0 0 14px;"><strong>What happens next</strong><br>We review your message, and if we need more detail to give you a useful answer we will ask. You do not need to do anything now.</p>
+<p style="margin:0;">Have something to add? Simply reply to this email and quote your reference.</p>
+{% endblock %}
+{% block footer %}You are receiving this email because this address was entered in the contact form on {{ site_host }}. If that was not you, you can ignore this message.{% endblock %}

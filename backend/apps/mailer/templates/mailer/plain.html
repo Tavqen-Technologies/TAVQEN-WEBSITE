@@ -1,0 +1,8 @@
+{% extends "mailer/base.html" %}
+{% block label %}{{ label|default:"Notification" }}{% endblock %}
+{% block content %}
+{% if heading %}<p style="margin:0 0 16px;font-size:19px;font-weight:bold;color:#17212B;">{{ heading }}</p>{% endif %}
+<div style="margin:0 0 14px;">{{ body|linebreaksbr }}</div>
+{% if cta_url %}{% include "mailer/_button.html" with url=cta_url label=cta_label|default:"Open" %}{% endif %}
+{% endblock %}
+{% block footer %}{{ footer_note|default:"This is an automated message." }}{% endblock %}

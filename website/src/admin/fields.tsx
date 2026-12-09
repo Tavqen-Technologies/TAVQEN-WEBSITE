@@ -59,7 +59,10 @@ function TagsInput({ id, value, onChange, placeholder }: { id: string; value: st
 
 type Row = Record<string, unknown>
 
-function Repeater({ value, onChange, columns, addLabel }: { value: Row[]; onChange: (v: Row[]) => void; columns: { key: string; label: string; type?: 'text' | 'textarea' | 'checkbox' | 'url' }[]; addLabel: string }) {
+type RepeaterColumn = { key: string; label: string; type?: 'text' | 'textarea' | 'checkbox' | 'url' | 'list' }
+
+function Repeater({ value, onChange, columns, addLabel, max }: { value: Row[]; onChange: (v: Row[]) => void; columns: RepeaterColumn[]; addLabel: string; max?: number }) {
+  const stacked = columns.length > 2 && columns.some((c) => c.type === 'textarea' || c.type === 'list')
   const update = (i: number, key: string, v: unknown) => onChange(value.map((row, j) => (j === i ? { ...row, [key]: v } : row)))
   const move = (i: number, d: number) => {
     const next = [...value]
@@ -71,15 +74,25 @@ function Repeater({ value, onChange, columns, addLabel }: { value: Row[]; onChan
     <div className="space-y-3">
       {value.map((row, i) => (
         <div key={i} className="flex gap-3 rounded-lg border border-line bg-canvas p-3">
-          <div className={`grid flex-1 gap-2.5 ${columns.length > 2 ? 'sm:grid-cols-[1fr_1fr_1.6fr_auto]' : columns.some((c) => c.type === 'textarea') ? '' : 'sm:grid-cols-2'}`}>
+          <div className={`grid flex-1 gap-2.5 ${stacked ? 'sm:grid-cols-2' : columns.length > 2 ? 'sm:grid-cols-[1fr_1fr_1.6fr_auto]' : columns.some((c) => c.type === 'textarea') ? '' : 'sm:grid-cols-2'}`}>
             {columns.map((c) =>
               c.type === 'checkbox' ? (
                 <label key={c.key} className="flex items-center gap-2 text-xs whitespace-nowrap text-ink-2">
                   <input type="checkbox" checked={!!row[c.key]} onChange={(e) => update(i, c.key, e.target.checked)} className="size-4 accent-accent" />
                   {c.label}
                 </label>
+              ) : c.type === 'list' ? (
+                <textarea
+                  key={c.key}
+                  aria-label={c.label}
+                  placeholder={`${c.label} (one per line)`}
+                  rows={3}
+                  value={Array.isArray(row[c.key]) ? (row[c.key] as string[]).join('\n') : String(row[c.key] ?? '')}
+                  onChange={(e) => update(i, c.key, e.target.value.split('\n'))}
+                  className={`${inputCls} ${stacked ? 'sm:col-span-2' : ''}`}
+                />
               ) : c.type === 'textarea' ? (
-                <textarea key={c.key} aria-label={c.label} placeholder={c.label} rows={2} value={String(row[c.key] ?? '')} onChange={(e) => update(i, c.key, e.target.value)} className={inputCls} />
+                <textarea key={c.key} aria-label={c.label} placeholder={c.label} rows={2} value={String(row[c.key] ?? '')} onChange={(e) => update(i, c.key, e.target.value)} className={`${inputCls} ${stacked ? 'sm:col-span-2' : ''}`} />
               ) : (
                 <input key={c.key} aria-label={c.label} placeholder={c.label} type={c.type === 'url' ? 'url' : 'text'} value={String(row[c.key] ?? '')} onChange={(e) => update(i, c.key, e.target.value)} className={inputCls} />
               ),
@@ -98,41 +111,86 @@ function Repeater({ value, onChange, columns, addLabel }: { value: Row[]; onChan
           </div>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...value, {}])} className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 py-1.5 text-xs font-medium text-ink-2 hover:border-accent hover:text-accent">
+      <button type="button" disabled={max !== undefined && value.length >= max} onClick={() => onChange([...value, {}])} className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 py-1.5 text-xs font-medium text-ink-2 hover:border-accent hover:text-accent">
         <Icon name="plus" size={14} /> {addLabel}
       </button>
     </div>
   )
 }
 
-export function MediaPicker({ value, onChange, multiple = false, onPickMany }: { value: Media | null; onChange: (m: Media | null) => void; multiple?: boolean; onPickMany?: (m: Media) => void }) {
+export function MediaPicker({
+  value,
+  onChange,
+  multiple = false,
+  onPickMany,
+  category,
+  builtIn,
+  disabled,
+  fit = 'contain',
+}: {
+  value: Media | null
+  onChange: (m: Media | null) => void
+  multiple?: boolean
+  onPickMany?: (m: Media) => void
+  /** Media-library category to open and upload into. */
+  category?: string
+  /** What visitors see when no image is chosen (preview + wording). */
+  builtIn?: { preview?: ReactNode; label: string }
+  disabled?: boolean
+  fit?: 'cover' | 'contain'
+}) {
   const [open, setOpen] = useState(false)
-  return (
-    <div className="flex items-center gap-3">
-      {!multiple && value ? (
-        <div className="relative size-20 overflow-hidden rounded-lg border border-line bg-mist">
-          <img src={value.url} alt={value.alt_text} className="h-full w-full object-cover" />
-        </div>
-      ) : null}
-      <div className="flex flex-col gap-1.5">
-        <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-line bg-paper px-3 py-1.5 text-xs font-medium hover:border-ink/30">
-          {multiple ? 'Add from library' : value ? 'Replace image' : 'Choose image'}
+  if (multiple)
+    return (
+      <>
+        <button type="button" disabled={disabled} onClick={() => setOpen(true)} className="rounded-lg border border-line bg-paper px-3 py-1.5 text-xs font-medium hover:border-ink/30 disabled:opacity-50">
+          Add from library
         </button>
-        {!multiple && value && (
-          <button type="button" onClick={() => onChange(null)} className="text-left text-xs text-danger hover:underline">
-            Remove
-          </button>
+        <Modal open={open} onClose={() => setOpen(false)} title="Choose images" description="Pick an existing image or upload a new one." size="xl">
+          <MediaLibrary picker category={category} onPick={(m) => { onPickMany?.(m); setOpen(false) }} />
+        </Modal>
+      </>
+    )
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+      <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-lg border border-line bg-mist sm:w-56">
+        {value ? (
+          <img src={value.url} alt={value.alt_text} className={`h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} />
+        ) : builtIn?.preview ? (
+          <div className="pointer-events-none h-full w-full">{builtIn.preview}</div>
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-xs text-ink-3">
+            <Icon name="upload" size={18} />
+            No image
+          </div>
+        )}
+        {!value && builtIn && <span className="absolute left-2 top-2 rounded bg-paper/90 px-1.5 py-0.5 text-[0.6875rem] font-medium text-ink-2 shadow-sm">Built-in default</span>}
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        {value ? (
+          <p className="text-xs text-ink-2">
+            <span className="block truncate font-medium text-ink">{value.alt_text || 'Image selected'}</span>
+            {value.width && value.height ? `${value.width}×${value.height}` : null}
+            {!value.alt_text && <span className="block text-warning">No alternative text yet — add it in the media library.</span>}
+          </p>
+        ) : builtIn ? (
+          <p className="text-xs text-ink-2">{builtIn.label}</p>
+        ) : null}
+        {!disabled && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setOpen(true)} className="rounded-full border border-line bg-paper px-3.5 py-1.5 text-xs font-medium hover:border-ink/30">
+              {value ? 'Change image' : 'Choose image'}
+            </button>
+            {value && (
+              <button type="button" onClick={() => onChange(null)} className="rounded-full px-2 py-1.5 text-xs font-medium text-danger hover:underline">
+                {builtIn ? 'Restore default' : 'Remove'}
+              </button>
+            )}
+          </div>
         )}
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title="Media library" description="Choose an existing image or upload a new one." size="xl">
-        <MediaLibrary
-          picker
-          onPick={(m) => {
-            if (multiple) onPickMany?.(m)
-            else onChange(m)
-            setOpen(false)
-          }}
-        />
+      <Modal open={open} onClose={() => setOpen(false)} title="Choose an image" description="Pick an existing image or upload a new one. Nothing changes on the site until you save." size="xl">
+        <MediaLibrary picker category={category} onPick={(m) => { onChange(m); setOpen(false) }} />
       </Modal>
     </div>
   )
@@ -234,7 +292,13 @@ export function FieldInput({ field, value, onChange, error, disabled }: FieldInp
       control = <TagsInput id={id} value={(value as string[]) ?? []} onChange={onChange} placeholder={field.placeholder} />
       break
     case 'items':
-      control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add item" columns={[{ key: 'title', label: 'Title' }, { key: 'description', label: 'Description', type: 'textarea' }]} />
+      control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add item" columns={[{ key: 'title', label: 'Title' }, ...(field.itemFields ?? []), { key: 'description', label: 'Description', type: 'textarea' }]} />
+      break
+    case 'stats':
+      control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add fact" max={6} columns={[{ key: 'value', label: 'Value (e.g. Android)' }, { key: 'label', label: 'Label (e.g. Platform)' }]} />
+      break
+    case 'steps':
+      control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add step" max={8} columns={[{ key: 'title', label: 'Step title' }, { key: 'description', label: 'What happens', type: 'textarea' }]} />
       break
     case 'links':
       control = <Repeater value={(value as Row[]) ?? []} onChange={onChange} addLabel="Add link" columns={[{ key: 'label', label: 'Platform (e.g. LinkedIn)' }, { key: 'url', label: 'Full profile URL, https://…', type: 'url' }]} />
@@ -255,7 +319,7 @@ export function FieldInput({ field, value, onChange, error, disabled }: FieldInp
       )
       break
     case 'media':
-      control = <MediaPicker value={(value as Media) ?? null} onChange={onChange} />
+      control = <MediaPicker value={(value as Media) ?? null} onChange={onChange} disabled={disabled} category={field.mediaCategory} builtIn={field.builtIn ? { label: field.builtIn } : undefined} />
       break
     case 'gallery': {
       const items = ((value as { media: Media; caption: string }[]) ?? []).filter((i) => i?.media)
@@ -310,7 +374,18 @@ export function toPayloadValue(field: FieldDef, value: unknown): unknown {
     case 'gallery':
       return ((value as { media: Media; caption: string }[]) ?? []).map((i) => ({ media: i.media.id, caption: i.caption ?? '' }))
     case 'items':
-      return ((value as Row[]) ?? []).filter((r) => String(r.title ?? '').trim()).map((r) => ({ title: String(r.title).trim(), description: String(r.description ?? '') }))
+    case 'steps':
+      // Keep every key on the row (icon, tag, benefit, points…): the public site uses
+      // them and the API accepts them. Only blank list entries are dropped.
+      return ((value as Row[]) ?? [])
+        .filter((r) => String(r.title ?? '').trim())
+        .map((r) => {
+          const out: Row = { ...r, title: String(r.title).trim(), description: String(r.description ?? '') }
+          for (const [k, v] of Object.entries(out)) if (Array.isArray(v)) out[k] = (v as unknown[]).map((x) => String(x).trim()).filter(Boolean)
+          return out
+        })
+    case 'stats':
+      return ((value as Row[]) ?? []).filter((r) => String(r.value ?? '').trim() && String(r.label ?? '').trim()).map((r) => ({ value: String(r.value).trim(), label: String(r.label).trim() }))
     case 'links':
       return ((value as Row[]) ?? []).filter((r) => String(r.url ?? '').trim())
     case 'downloads':

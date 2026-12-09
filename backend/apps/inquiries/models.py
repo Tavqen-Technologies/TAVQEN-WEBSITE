@@ -26,6 +26,7 @@ class ProjectInquiry(TimeStampedModel):
         BACKEND = "backend", "Backend & APIs"
         CLOUD = "cloud", "Cloud & deployment"
         PRODUCT = "product", "Digital product"
+        AI = "ai", "AI solutions & automation"
         OTHER = "other", "Something else"
 
     class ContactMethod(models.TextChoices):
@@ -45,6 +46,9 @@ class ProjectInquiry(TimeStampedModel):
     phone = models.CharField(max_length=40, blank=True)
     company = models.CharField(max_length=160, blank=True)
     project_type = models.CharField(max_length=10, choices=ProjectType.choices, blank=True)
+    # All services the visitor selected (ProjectType values). project_type keeps the first one
+    # so existing CRM rules, filters and notifications continue to work unchanged.
+    services = models.JSONField(default=list, blank=True)
     description = models.TextField()
     budget_range = models.CharField(max_length=60, blank=True)
     timeline = models.CharField(max_length=60, blank=True)

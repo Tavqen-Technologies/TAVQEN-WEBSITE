@@ -27,25 +27,36 @@ export function Modal({
   size?: 'sm' | 'md' | 'lg' | 'xl'
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const descId = useId()
+  // Callers usually pass an inline `onClose={() => setOpen(false)}`, which is a new
+  // function on every render. Reading it through a ref keeps the effect below tied to
+  // `open` only. Previously `onClose` was an effect dependency, so every keystroke in
+  // a form re-ran the effect, and its initial-focus step moved focus to the close button.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
 
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement as HTMLElement | null
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const focusables = () =>
-      Array.from(
-        panelRef.current?.querySelectorAll<HTMLElement>(
-          'a[href],button:not([disabled]),textarea,input:not([type="hidden"]),select,[tabindex]:not([tabindex="-1"])',
-        ) ?? [],
-      )
-    const t = window.setTimeout(() => (focusables()[0] ?? panelRef.current)?.focus(), 30)
+    const SELECTOR = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([type="hidden"]):not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
+    const focusables = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(SELECTOR) ?? [])
+    // Runs once per opening: start in the first form control of the content (not the
+    // close button), falling back to the first focusable element, then the panel.
+    const t = window.setTimeout(() => {
+      if (panelRef.current?.contains(document.activeElement)) return
+      const firstField = bodyRef.current?.querySelector<HTMLElement>('input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled])')
+      ;(firstField ?? focusables()[0] ?? panelRef.current)?.focus()
+    }, 30)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onClose()
+        onCloseRef.current()
       } else if (e.key === 'Tab') {
         const els = focusables()
         if (!els.length) return
@@ -67,7 +78,7 @@ export function Modal({
       document.body.style.overflow = overflow
       previous?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   const widths = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }
 
@@ -107,11 +118,15 @@ export function Modal({
                   </p>
                 )}
               </div>
-              <button onClick={onClose} className="rounded-[var(--radius-md)] p-2 text-ink-2 hover:bg-raised hover:text-ink" aria-label="Close dialog">
+              <button type="button" onClick={onClose} className="rounded-[var(--radius-md)] p-2 text-ink-2 hover:bg-raised hover:text-ink" aria-label="Close dialog">
                 <Icon name="close" size={18} />
               </button>
             </div>
-            {children && <div className="overflow-y-auto px-6 py-5">{children}</div>}
+            {children && (
+              <div ref={bodyRef} className="overflow-y-auto px-6 py-5">
+                {children}
+              </div>
+            )}
             {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}
           </motion.div>
         </div>

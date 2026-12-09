@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from django.db import transaction
 from rest_framework import serializers
 
@@ -35,7 +37,7 @@ class ProjectListSerializer(serializers.ModelSerializer):
         model = Project
         fields = [
             "id", "slug", "title", "summary", "kind", "kind_label", "progress", "progress_label",
-            "category", "year", "technologies", "cover", "is_featured",
+            "category", "year", "technologies", "cover", "is_featured", "short_title", "accent_color",
         ]
 
 
@@ -53,7 +55,7 @@ class ProjectDetailSerializer(ProjectListSerializer):
 
     class Meta(ProjectListSerializer.Meta):
         fields = ProjectListSerializer.Meta.fields + [
-            "description", "client_name", "challenge", "solution", "results", "live_url",
+            "description", "client_name", "challenge", "solution", "results", "impact", "stats", "live_url",
             "repository_url", "gallery", "case_study", "services", "related", "seo_title",
             "seo_description", "status",
         ]
@@ -94,7 +96,7 @@ class ProjectAdminSerializer(ModelCleanMixin, serializers.ModelSerializer):
         fields = [
             "id", "title", "slug", "summary", "description", "kind", "progress", "category",
             "category_name", "client_name", "year", "technologies", "challenge", "solution",
-            "results", "live_url", "repository_url", "cover", "is_featured", "gallery",
+            "results", "impact", "stats", "short_title", "accent_color", "live_url", "repository_url", "cover", "is_featured", "gallery",
             "gallery_items", "status", "display_order", "published_at", "seo_title",
             "seo_description", "created_at", "updated_at",
         ]
@@ -103,6 +105,11 @@ class ProjectAdminSerializer(ModelCleanMixin, serializers.ModelSerializer):
 
     def get_gallery_items(self, obj) -> list[dict]:
         return gallery_representation(obj.gallery.select_related("media"), self.context)
+
+    def validate_accent_color(self, value):
+        if value and not re.match(r"^#[0-9a-fA-F]{6}$", value):
+            raise serializers.ValidationError("Use a #RRGGBB colour.")
+        return value
 
     def validate_slug(self, value):
         return value

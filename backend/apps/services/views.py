@@ -8,7 +8,7 @@ from .serializers import ServiceAdminSerializer, ServicePublicSerializer
 
 class PublicServiceViewSet(PublicReadOnlyViewSet):
     queryset = Service.objects.select_related("image").prefetch_related(
-        "related_projects__category", "related_projects__cover"
+        "related_projects__category", "related_projects__cover", "related_services"
     )
     serializer_class = ServicePublicSerializer
     pagination_class = None
@@ -16,7 +16,8 @@ class PublicServiceViewSet(PublicReadOnlyViewSet):
 
 
 class ServiceAdminViewSet(CmsModelViewSet):
-    queryset = Service.objects.select_related("image").prefetch_related("related_projects")
+    permission_resource = "services"
+    queryset = Service.objects.select_related("image").prefetch_related("related_projects", "related_services")
     serializer_class = ServiceAdminSerializer
     filterset_fields = ["status", "icon"]
     search_fields = ["title", "summary"]

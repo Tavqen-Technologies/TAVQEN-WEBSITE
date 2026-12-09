@@ -9,7 +9,7 @@ export type ContactTopic = 'project' | 'general' | 'collaboration'
 const TOPICS: ContactTopic[] = ['project', 'general', 'collaboration']
 
 /** Project-type values accepted by the inquiry API (see InquiryForm PROJECT_TYPES). */
-const PROJECT_TYPE_VALUES = ['web', 'mobile', 'software', 'game', 'design', 'backend', 'cloud', 'product', 'other']
+const PROJECT_TYPE_VALUES = ['web', 'mobile', 'software', 'game', 'design', 'backend', 'cloud', 'product', 'ai', 'other']
 
 /** Service icon (set in the CMS) → inquiry project type. */
 const ICON_TO_TYPE: Record<string, string> = { api: 'backend' }

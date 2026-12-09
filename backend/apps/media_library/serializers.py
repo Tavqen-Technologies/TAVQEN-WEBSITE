@@ -19,21 +19,33 @@ class MediaPublicSerializer(serializers.ModelSerializer):
     def get_url(self, obj) -> str:
         return obj.file.url if obj.file else ""
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.is_decorative:
+            data["alt_text"] = ""  # decorative images are intentionally silent for screen readers
+        return data
+
 
 class MediaAdminSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
     file = serializers.ImageField(write_only=True, required=False)
+    # Number of places the image is used; only computed for list responses (see the viewset).
+    usage_count = serializers.SerializerMethodField()
 
     class Meta:
         model = MediaAsset
         fields = [
-            "id", "url", "file", "title", "alt_text", "caption", "original_filename",
-            "mime_type", "size_bytes", "width", "height", "created_at", "updated_at",
+            "id", "url", "file", "title", "alt_text", "is_decorative", "caption", "category", "original_filename",
+            "mime_type", "size_bytes", "width", "height", "usage_count", "created_at", "updated_at",
         ]
         read_only_fields = ["original_filename", "mime_type", "size_bytes", "width", "height", "created_at", "updated_at"]
 
     def get_url(self, obj) -> str:
         return obj.file.url if obj.file else ""
+
+    def get_usage_count(self, obj) -> int | None:
+        usage = self.context.get("media_usage")
+        return None if usage is None else len(usage.get(obj.pk, []))
 
     def validate_file(self, upload):
         try:

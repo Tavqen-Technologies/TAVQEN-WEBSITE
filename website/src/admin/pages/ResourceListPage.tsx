@@ -10,8 +10,8 @@ import { useToast } from '../../components/ui/Toast'
 import { useDebounced } from '../../lib/hooks'
 import { api } from '../../lib/api'
 import type { Media, Paginated } from '../../lib/types'
-import { useAuth } from '../auth'
-import { STATUS_OPTIONS, type ResourceDef } from '../resources'
+import { useCan } from '../auth'
+import { STATUS_OPTIONS, perm, type ResourceDef } from '../resources'
 import { inputCls } from '../fields'
 import { EmptyRow, PageHeader, StatusBadge, TableSkeleton, errorMessage, formatDate, humanize } from '../ui'
 
@@ -39,7 +39,7 @@ function Cell({ row, col }: { row: Row; col: ResourceDef['columns'][number] }) {
 }
 
 export function ResourceListPage({ def }: { def: ResourceDef }) {
-  const { user } = useAuth()
+  const allowed = useCan()
   const qc = useQueryClient()
   const toast = useToast()
   const [search, setSearch] = useState('')
@@ -48,9 +48,10 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
   const [page, setPage] = useState(1)
   const [deleting, setDeleting] = useState<Row | null>(null)
   const q = useDebounced(search, 300)
-  const canWrite = !def.adminOnlyWrite || !!user?.permissions.settings
-  const canDelete = !!user?.permissions.delete && canWrite
-  const canPublish = !!user?.permissions.publish
+  const canWrite = allowed(perm(def, 'edit'))
+  const canCreate = allowed(perm(def, 'create'))
+  const canDelete = allowed(perm(def, 'delete'))
+  const canPublish = allowed(perm(def, 'publish'))
 
   const list = useQuery({
     queryKey: ['admin', def.key, { q, status, filters, page }],
@@ -87,7 +88,7 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
         title={def.label}
         description={def.description}
         actions={
-          canWrite && def.canCreate !== false ? (
+          canCreate && def.canCreate !== false ? (
             <LinkButton to={`/admin/${def.key}/new`} size="sm" icon="plus">
               New {def.singular.toLowerCase()}
             </LinkButton>
@@ -144,7 +145,7 @@ export function ResourceListPage({ def }: { def: ResourceDef }) {
                     colSpan={cols}
                     title={anyFilter ? 'No results match your filters.' : `No ${def.label.toLowerCase()} yet.`}
                     body={anyFilter ? undefined : 'Records you create will appear here.'}
-                    action={!anyFilter && canWrite && def.canCreate !== false ? <LinkButton to={`/admin/${def.key}/new`} size="sm" variant="secondary" icon="plus">Create the first one</LinkButton> : undefined}
+                    action={!anyFilter && canCreate && def.canCreate !== false ? <LinkButton to={`/admin/${def.key}/new`} size="sm" variant="secondary" icon="plus">Create the first one</LinkButton> : undefined}
                   />
                 ) : (
                   rows.map((row) => (

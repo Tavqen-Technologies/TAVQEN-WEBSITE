@@ -8,6 +8,14 @@ class Role(models.TextChoices):
     SUPER_ADMIN = "SUPER_ADMIN", "Super admin"
     ADMIN = "ADMIN", "Admin"
     EDITOR = "EDITOR", "Editor"
+    # Internal team roles (apps.core.access.ROLE_DEFAULTS); never Client Portal roles.
+    SEO_TEAM = "SEO_TEAM", "SEO team"
+    SALES_TEAM = "SALES_TEAM", "Sales team"
+    CONTENT_TEAM = "CONTENT_TEAM", "Content team"
+    SUPPORT_TEAM = "SUPPORT_TEAM", "Support team"
+    # Client Portal users (apps.client_portal). Never a CMS role: role_of() returns
+    # "CLIENT", which is outside STAFF_ROLES, so every staff permission check refuses it.
+    CLIENT = "CLIENT", "Client portal user"
 
 
 class UserManager(BaseUserManager):
@@ -42,6 +50,9 @@ class User(AbstractUser):
     username = None
     email = models.EmailField("email address", unique=True)
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.EDITOR, db_index=True)
+    # Individually granted staff permissions ("resource.action") on top of the role's
+    # defaults. Validated against apps.core.access.GRANTABLE; always empty for CLIENT accounts.
+    extra_permissions = models.JSONField(default=list, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS: list[str] = []
@@ -57,7 +68,10 @@ class User(AbstractUser):
             self.role = Role.SUPER_ADMIN
         # Only super admins may use the built-in Django admin.
         self.is_staff = self.role == Role.SUPER_ADMIN
+        if self.role == Role.CLIENT:
+            self.extra_permissions = []
         super().save(*args, **kwargs)
+        self.__dict__.pop("_tavqen_permissions", None)  # apps.core.access cache: changes apply at once
 
     def __str__(self) -> str:
         return self.email

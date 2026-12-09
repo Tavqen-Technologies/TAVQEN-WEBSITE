@@ -1,0 +1,3 @@
+# /etc/sudoers.d/tavqen  (install with: sudo visudo -cf <file> && sudo install -m 440 <file> /etc/sudoers.d/tavqen)
+# The tavqen user may restart only its own services, nothing else.
+tavqen ALL=(root) NOPASSWD: /usr/bin/systemctl restart tavqen, /usr/bin/systemctl start tavqen, /usr/bin/systemctl stop tavqen, /usr/bin/systemctl start tavqen-backup.service

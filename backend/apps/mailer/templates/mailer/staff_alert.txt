@@ -1,0 +1,10 @@
+{% autoescape off %}{{ heading }}
+{% for row in rows %}
+{{ row.0 }}: {{ row.1 }}{% endfor %}
+{% if body %}
+{{ body }}
+{% endif %}{% if cta_url %}
+{{ cta_label|default:"Open in the CMS" }}: {{ cta_url }}{% endif %}{% for link in links %}
+{{ link.0 }}: {{ link.1 }}{% endfor %}
+
+Internal notification for the {{ site_name }} team.{% endautoescape %}

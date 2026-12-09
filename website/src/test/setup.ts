@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+
+// Routes are lazy-loaded; under parallel workers the first chunk import can exceed the
+// 1 s default of findBy*/waitFor. A longer ceiling only matters when a test is slow.
+configure({ asyncUtilTimeout: 5000 })
 
 afterEach(() => {
   cleanup()

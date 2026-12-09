@@ -1,93 +1,149 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 
-import { useMediaQuery } from '../../lib/hooks'
+import { fitStyle, slotValue } from '../../lib/imageSlots'
 import { useNavigation, useSiteSettings } from '../../lib/queries'
+import { useUiText } from '../../lib/uiText'
 import type { NavItem } from '../../lib/types'
-import { LinkButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
-import { Logo } from './Logo'
+import tavqenLogo from '../../assets/brand/tavqen-logo.png'
 
+/**
+ * Public header (redesign C-01): floating white capsule with a scroll-progress
+ * line, centred links and the "Start a Project" pill.
+ *
+ * Links come from the CMS (Navigation & footer -> Header); the item pointing at
+ * /contact becomes the call-to-action pill. Existing URLs are unchanged; only the
+ * labels follow the design. Keyboard: focus trap, Escape and outside click close
+ * the mobile menu.
+ */
 export const DEFAULT_NAV: NavItem[] = [
   { id: 1, label: 'Home', url: '/', location: 'header', group: '', open_in_new_tab: false },
-  { id: 2, label: 'What We Build', url: '/what-we-build', location: 'header', group: '', open_in_new_tab: false },
-  { id: 3, label: 'Products', url: '/products', location: 'header', group: '', open_in_new_tab: false },
-  { id: 4, label: 'Projects', url: '/projects', location: 'header', group: '', open_in_new_tab: false },
-  { id: 5, label: 'About', url: '/about', location: 'header', group: '', open_in_new_tab: false },
+  { id: 2, label: 'Company', url: '/about', location: 'header', group: '', open_in_new_tab: false },
+  { id: 3, label: 'Services', url: '/what-we-build', location: 'header', group: '', open_in_new_tab: false },
+  { id: 4, label: 'Products', url: '/products', location: 'header', group: '', open_in_new_tab: false },
+  { id: 5, label: 'Our Work', url: '/projects', location: 'header', group: '', open_in_new_tab: false },
   { id: 6, label: 'Careers', url: '/careers', location: 'header', group: '', open_in_new_tab: false },
-  { id: 7, label: 'Contact', url: '/contact', location: 'header', group: '', open_in_new_tab: false },
+  { id: 7, label: 'Start a Project', url: '/contact', location: 'header', group: '', open_in_new_tab: false },
 ]
 
-/*
- * Breakpoint for the desktop navigation row: logo + five links + CTA need
- * roughly 50rem plus page padding. It was `lg` (1024px), which left no
- * margin, so larger text (browser zoom, a bigger default font size, a longer
- * CMS label) pushed the right-hand links off screen. A rem-based breakpoint
- * scales with the user's text size; below it the menu drawer holds every link.
- * Keep the Tailwind `min-[68rem]:` classes below in sync with this value.
+/**
+ * The brand lockup used across the public site: the reference design's own logo image
+ * (Tavqen-Web/src/assits/Tavqen-logo.png). Reference heights: navbar h-6 (its sm:h-7.5 did
+ * not exist in the v3 build), footer h-7 / sm:h-8.
  */
-const DESKTOP_NAV_QUERY = '(min-width: 68rem)'
+export function SiteLogo({ size = 'md', className, variant = 'header' }: { size?: 'md' | 'lg'; className?: string; variant?: 'header' | 'footer' }) {
+  // Replaceable in Admin → Website images → Brand; the bundled reference logo is the default.
+  const { data: site } = useSiteSettings()
+  const [failed, setFailed] = useState<string | null>(null)
+  const media = (variant === 'footer' ? site?.footer_logo || site?.header_logo : site?.header_logo) ?? null
+  const cls = className ?? `${size === 'lg' ? 'h-7 sm:h-8' : 'h-6'} w-auto object-contain`
+  if (media?.url && failed !== media.url) {
+    // A replacement keeps the original logo's footprint (same height and width), fitted
+    // inside it, so a wider or squarer logo never pushes the menu around.
+    const slot = slotValue(site, variant === 'footer' && site?.footer_logo ? 'brand.footer_logo' : 'brand.header_logo')
+    return (
+      <span className={`inline-block aspect-[364/83] ${cls}`}>
+        <img src={media.url} alt={media.alt_text || 'TAVQEN'} className="block h-full w-full" style={fitStyle(slot.fit, slot.position)} onError={() => setFailed(media.url)} />
+      </span>
+    )
+  }
+  return <img src={tavqenLogo} alt="TAVQEN" width={364} height={83} className={cls} />
+}
 
-function NavAnchor({ item, className, onClick, children }: { item: NavItem; className?: string | ((a: { isActive: boolean }) => string); onClick?: () => void; children: React.ReactNode | ((a: { isActive: boolean }) => React.ReactNode) }) {
+function isActivePath(pathname: string, url: string) {
+  if (url === '/') return pathname === '/'
+  return pathname === url || pathname.startsWith(`${url}/`)
+}
+
+function HeaderLink({ item, pathname, onClick, mobile = false }: { item: NavItem; pathname: string; onClick?: () => void; mobile?: boolean }) {
+  const t = useUiText()
+  const active = isActivePath(pathname, item.url)
+  const cls = mobile
+    ? `w-full px-3 py-2.5 rounded-[12px] text-sm transition-colors flex items-center justify-between text-left ${active ? 'bg-[#E0F7FF] text-[#007DBC] font-semibold' : 'text-gray-700 hover:text-black hover:bg-gray-100 font-medium'}`
+    : `text-[13px] lg:text-[13.5px] transition-colors relative py-1 whitespace-nowrap ${active ? 'font-semibold text-[#007DBC]' : 'font-normal text-[#121212]/80 hover:text-[#121212]'}`
+  const inner = (
+    <>
+      <span>{item.label}</span>
+      {active && mobile && <span className="w-1.5 h-1.5 rounded-full bg-[#0088CC]" aria-hidden="true" />}
+      {active && !mobile && (
+        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-[2px] tq-accent-bg rounded-full shadow-[0_0_8px_rgba(0,196,255,0.8)]" aria-hidden="true" />
+      )}
+      {active && <span className="sr-only">{t('common.current_page')}</span>}
+    </>
+  )
   if (/^https?:/.test(item.url)) {
-    const cls = typeof className === 'function' ? className({ isActive: false }) : className
     return (
       <a href={item.url} className={cls} target={item.open_in_new_tab ? '_blank' : undefined} rel="noopener noreferrer" onClick={onClick}>
-        {typeof children === 'function' ? children({ isActive: false }) : children}
+        {inner}
       </a>
     )
   }
   return (
-    <NavLink to={item.url} end={item.url === '/'} className={className} onClick={onClick}>
-      {children}
+    <NavLink to={item.url} end={item.url === '/'} className={cls} onClick={onClick} aria-current={active ? 'page' : undefined}>
+      {inner}
     </NavLink>
   )
 }
 
 export function Navbar() {
+  const t = useUiText()
   const { data: nav } = useNavigation()
-  const { data: site } = useSiteSettings()
-  const items = (nav?.header?.length ? nav.header : DEFAULT_NAV).filter((i) => i.url !== '/')
+  const { data: site } = useSiteSettings() // also warms the cache for the footer
+  const items = nav?.header?.length ? nav.header : DEFAULT_NAV
+  const cta = items.find((i) => i.url === '/contact')
+  const links = items.filter((i) => i.url !== '/contact')
+  const ctaLabel = !cta || cta.label === 'Contact' ? t('common.start_project') : cta.label
+
+  const { pathname } = useLocation()
   const [scrolled, setScrolled] = useState(false)
-  const [hidden, setHidden] = useState(false)
-  const [menuRequested, setOpen] = useState(false)
-  // Desktop layout only when the full row genuinely fits (see DESKTOP_NAV_QUERY).
-  const desktop = useMediaQuery(DESKTOP_NAV_QUERY, true)
-  // Widening the window past the breakpoint closes the drawer (and releases the scroll lock).
-  const open = menuRequested && !desktop
-  const lastY = useRef(0)
-  const location = useLocation()
+  const [progress, setProgress] = useState(0)
+  const [open, setOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const onScroll = () => {
+    let raf = 0
+    const update = () => {
+      raf = 0
       const y = window.scrollY
-      setScrolled(y > 8)
-      setHidden(y > 320 && y > lastY.current + 4)
-      if (y < lastY.current - 4) setHidden(false)
-      lastY.current = y
+      setScrolled(y > 20)
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      setProgress(max > 0 ? Math.min(100, Math.max(0, (y / max) * 100)) : 0)
     }
-    onScroll()
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update)
+    }
+    update()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (raf) window.cancelAnimationFrame(raf)
+    }
   }, [])
 
-  useEffect(() => setOpen(false), [location.pathname])
+  useEffect(() => setOpen(false), [pathname])
+
+  // Close when the viewport grows past the mobile breakpoint.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)')
+    const onChange = () => mq.matches && setOpen(false)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
 
   useEffect(() => {
     if (!open) return
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const focusTimer = window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>('a')?.focus(), 30)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false)
         menuButton.current?.focus()
       }
       if (e.key === 'Tab' && panelRef.current) {
-        const els = Array.from(panelRef.current.querySelectorAll<HTMLElement>('a,button'))
-        const all = [menuButton.current!, ...els]
+        const all = [menuButton.current!, ...Array.from(panelRef.current.querySelectorAll<HTMLElement>('a,button'))]
         const idx = all.indexOf(document.activeElement as HTMLElement)
         if (e.shiftKey && idx <= 0) {
           e.preventDefault()
@@ -98,139 +154,103 @@ export function Navbar() {
         }
       }
     }
+    const onPointer = (e: PointerEvent) => {
+      const t = e.target as Node
+      if (!panelRef.current?.contains(t) && !menuButton.current?.contains(t)) setOpen(false)
+    }
     document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
     return () => {
-      document.body.style.overflow = overflow
+      window.clearTimeout(focusTimer)
       document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
     }
   }, [open])
 
-  const contact = items.find((i) => i.url === '/contact')
-  const links = items.filter((i) => i.url !== '/contact')
-  const ctaLabel = contact?.label === 'Contact' || !contact ? 'Contact us' : contact.label
+  const onCta = isActivePath(pathname, cta?.url ?? '/contact')
 
   return (
-    <header
-      className={`fixed inset-x-0 top-0 z-50 transition-transform duration-500 ease-[var(--ease-out-expo)] ${hidden && !open ? '-translate-y-full' : 'translate-y-0'}`}
-    >
+    <>
+      {/* Mask behind the floating pill so scrolled content does not peek above it. */}
       <div
-        className={`border-b bg-canvas/95 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-500 ${
-          scrolled || open ? 'border-line shadow-[0_6px_24px_-18px_rgb(18_97_160/0.35)]' : 'border-line/60'
+        aria-hidden="true"
+        className={`fixed top-0 left-0 right-0 h-16 sm:h-20 pointer-events-none z-40 transition-opacity duration-300 ${
+          scrolled ? 'opacity-100 bg-gradient-to-b from-[#F8FAFC] via-[#F8FAFC]/95 to-transparent' : 'opacity-0'
         }`}
-      >
-        <nav aria-label="Primary" className="container-page flex h-[4.5rem] items-center justify-between gap-4 xl:gap-6">
-          <Logo name={site?.site_name?.split(' ')[0] ?? 'Tavqen'} />
+      />
+      <header className="fixed top-3 sm:top-5 left-0 right-0 z-50 flex justify-center px-3 sm:px-6 lg:px-8 pointer-events-none">
+        <div
+          className={`pointer-events-auto w-full max-w-[1180px] rounded-full transition-all duration-500 ease-out px-3.5 sm:px-6 md:px-7 py-2 sm:py-2.5 md:py-3 flex items-center justify-between gap-3 border relative overflow-hidden ${
+            scrolled
+              ? 'translate-y-[2px] bg-white border-black/[0.08] shadow-[0_12px_36px_rgba(15,23,42,0.08)]'
+              : 'translate-y-0 bg-white/95 backdrop-blur-md border-black/[0.05] shadow-[0_4px_24px_rgba(0,0,0,0.05)]'
+          }`}
+        >
+          <div className="absolute top-0 left-6 right-6 h-[2.5px] bg-black/[0.03] rounded-full overflow-hidden pointer-events-none" aria-hidden="true">
+            <div
+              className="h-full bg-gradient-to-r from-[#00D4FF] via-[#0088CC] to-[#00D4FF] rounded-full transition-[width] duration-200 ease-out shadow-[0_0_8px_rgba(0,196,255,0.9)]"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
 
-          {/* Only this list may shrink; links never wrap or overflow the bar. */}
-          <ul className="hidden min-w-0 items-center gap-0.5 min-[68rem]:flex xl:gap-2">
+          <Link to="/" className="flex items-center shrink-0 hover:opacity-90 transition-opacity" aria-label={t('nav.home_label', { site: site?.site_name || 'Tavqen Technology' })}>
+            <SiteLogo />
+          </Link>
+
+          <nav aria-label={t('nav.primary')} className="hidden md:flex items-center gap-4 lg:gap-7 xl:gap-8 min-w-0">
             {links.map((item) => (
-              <li key={item.id} className="shrink-0">
-                <NavAnchor
-                  item={item}
-                  className={({ isActive }) =>
-                    `group/nav relative flex h-[4.5rem] items-center px-3 text-[0.9rem] font-medium whitespace-nowrap transition-colors xl:px-3.5 ${
-                      isActive ? 'text-accent' : 'text-ink hover:text-accent'
-                    }`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      {item.label}
-                      {/* Cyan hover indicator; the active item keeps a solid ocean→cyan bar. */}
-                      <span
-                        className="absolute inset-x-3 bottom-[18px] xl:inset-x-3.5 h-[2px] origin-left scale-x-0 rounded-full bg-highlight transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover/nav:scale-x-100"
-                        aria-hidden="true"
-                      />
-                      {isActive && (
-                        <motion.span
-                          layoutId="nav-active"
-                          className="absolute inset-x-3 bottom-[18px] xl:inset-x-3.5 h-[2px] rounded-full bg-[linear-gradient(90deg,var(--color-ocean),var(--color-cyan))]"
-                          transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </>
-                  )}
-                </NavAnchor>
-              </li>
+              <HeaderLink key={item.id} item={item} pathname={pathname} />
             ))}
-          </ul>
+          </nav>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <LinkButton to={contact?.url ?? '/contact'} size="md" icon="arrowUpRight" className="hidden sm:inline-flex">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <Link
+              to={cta?.url ?? '/contact'}
+              className={`hidden sm:inline-flex items-center justify-center px-5 lg:px-7 py-2 sm:py-2.5 md:py-3 rounded-full text-white text-xs sm:text-[12.5px] lg:text-[13.5px] font-medium whitespace-nowrap shadow-[0_8px_25px_rgba(0,196,255,0.25)] hover:shadow-[0_10px_30px_rgba(0,196,255,0.35)] hover:scale-[1.02] active:scale-95 transition-all ${
+                onCta ? 'bg-gradient-to-r from-[#0088CC] to-[#00C4FF] ring-2 ring-[#00C4FF]' : 'tq-gradient-bg'
+              }`}
+            >
               {ctaLabel}
-            </LinkButton>
+            </Link>
             <button
               ref={menuButton}
               type="button"
-              className="inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] border border-line-strong bg-paper text-ink transition-colors hover:bg-raised min-[68rem]:hidden"
+              onClick={() => setOpen((o) => !o)}
+              className="md:hidden p-2 rounded-full text-gray-700 hover:text-black hover:bg-gray-100 transition-colors"
+              aria-label={open ? t('nav.close_menu') : t('nav.open_menu')}
               aria-expanded={open}
               aria-controls="mobile-menu"
-              aria-label={open ? 'Close menu' : 'Open menu'}
-              onClick={() => setOpen((o) => !o)}
             >
-              <Icon name={open ? 'close' : 'menu'} size={20} />
+              <Icon name={open ? 'close' : 'menu'} size={20} strokeWidth={2} />
             </button>
           </div>
-        </nav>
-      </div>
+        </div>
 
-      <AnimatePresence>
         {open && (
-          <motion.div
+          <div
             id="mobile-menu"
             ref={panelRef}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="fixed inset-x-0 top-[4.5rem] bottom-0 overflow-y-auto bg-canvas min-[68rem]:hidden"
+            role="dialog"
+            aria-label={t('nav.menu')}
+            className="pointer-events-auto absolute top-16 left-3 right-3 sm:left-4 sm:right-4 max-h-[calc(100vh-5rem)] overflow-y-auto bg-white/95 backdrop-blur-2xl rounded-2xl border border-black/[0.08] shadow-2xl p-4 sm:p-5 md:hidden"
           >
-            <div className="container-page relative flex min-h-full flex-col pt-8 pb-10">
-              <p className="eyebrow mb-4">Menu</p>
-              <ul className="flex flex-col">
-                {[...links, ...(contact ? [contact] : [])].map((item, i) => (
-                  <motion.li
-                    key={item.id}
-                    initial={{ opacity: 0, x: -12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.03 * i + 0.04, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="border-b border-line"
-                  >
-                    <NavAnchor
-                      item={item}
-                      onClick={() => setOpen(false)}
-                      className={({ isActive }) =>
-                        `flex items-center justify-between gap-4 py-4 font-display text-[1.375rem] font-semibold tracking-tight ${isActive ? 'text-accent' : 'text-ink'}`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <span className="flex items-center gap-3">
-                            <span className={`h-5 w-[3px] rounded-full ${isActive ? 'bg-highlight' : 'bg-line-strong'}`} aria-hidden="true" />
-                            {item.label}
-                          </span>
-                          <Icon name="arrowRight" size={18} className="text-ink-3" />
-                        </>
-                      )}
-                    </NavAnchor>
-                  </motion.li>
-                ))}
-              </ul>
-              <div className="mt-auto pt-10">
-                <LinkButton to="/contact" size="lg" icon="arrowRight" className="w-full">
-                  Start a project
-                </LinkButton>
-                {site?.contact_email && (
-                  <a href={`mailto:${site.contact_email}`} className="mt-5 block text-center text-sm text-ink-2 hover:text-accent">
-                    {site.contact_email}
-                  </a>
-                )}
+            <div className="flex flex-col gap-2">
+              {links.map((item) => (
+                <HeaderLink key={item.id} item={item} pathname={pathname} mobile onClick={() => setOpen(false)} />
+              ))}
+              <div className="pt-3 border-t border-gray-100 mt-1">
+                <Link
+                  to={cta?.url ?? '/contact'}
+                  onClick={() => setOpen(false)}
+                  className="w-full flex items-center justify-center py-3 rounded-full tq-gradient-bg text-white text-sm font-semibold"
+                >
+                  {ctaLabel}
+                </Link>
               </div>
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
-    </header>
+      </header>
+    </>
   )
 }

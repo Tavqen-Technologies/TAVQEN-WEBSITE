@@ -32,3 +32,21 @@ def validate_feature_list(value) -> None:
     for item in value:
         if not isinstance(item, dict) or not str(item.get("title", "")).strip():
             raise ValidationError("Each entry requires a title.")
+
+
+def validate_value_label_list(value) -> None:
+    """[{"value": str, "label": str}] - short facts shown as stat tiles (max 6)."""
+    if not isinstance(value, list):
+        raise ValidationError("Must be a list.")
+    if len(value) > 6:
+        raise ValidationError("Use at most 6 entries.")
+    for item in value:
+        if not isinstance(item, dict) or not str(item.get("value", "")).strip() or not str(item.get("label", "")).strip():
+            raise ValidationError("Each entry requires a value and a label.")
+
+
+def validate_step_list(value) -> None:
+    """[{"title": str, "description": str}] - ordered process steps (max 8)."""
+    validate_feature_list(value)
+    if len(value) > 8:
+        raise ValidationError("Use at most 8 steps.")

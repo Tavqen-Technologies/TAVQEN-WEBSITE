@@ -11,6 +11,7 @@ class PublicTeamViewSet(PublicReadOnlyViewSet):
 
 
 class TeamAdminViewSet(CmsModelViewSet):
+    permission_resource = "team"
     queryset = TeamMember.objects.select_related("photo")
     serializer_class = TeamAdminSerializer
     filterset_fields = ["status", "is_founder"]

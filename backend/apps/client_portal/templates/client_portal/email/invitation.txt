@@ -1,0 +1,16 @@
+You're invited to the Tavqen Technology Client Portal
+
+Hello,
+
+Tavqen Technology has invited {{ email }} to join {{ organization }} in the Tavqen Client Portal as {{ role }}.
+
+The portal is where you follow your projects with us: milestones, progress updates, shared documents, approvals, support requests and invoices.
+
+Accept the invitation:
+{{ link }}
+
+This link is personal, works once and expires in {{ expiry_hours }} hours ({{ expires_at|date:"j M Y, H:i T" }}).
+
+Weren't expecting this? You can safely ignore this email - no account is created unless you accept. If you think it was sent by mistake, reply to let us know.
+
+Tavqen Technology

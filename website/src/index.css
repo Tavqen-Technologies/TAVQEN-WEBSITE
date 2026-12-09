@@ -300,3 +300,229 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ==================================================================
+   PUBLIC SITE REDESIGN (Phase 3)
+   The design is scoped to `.tq-site` (set by PublicLayout) so the CMS and
+   client portal keep their own typography and tokens.
+   Rendered reference: D:\tavqen_web_design\TAVQEN-Web (Phase 1 screenshots).
+   Colours that failed WCAG AA in the reference are replaced by the AA-safe
+   values below; see documentation/phase-3-implementation/FRONTEND_IMPLEMENTATION.md.
+   ================================================================== */
+
+/* Font: the reference renders Tailwind's default `font-sans` stack (its App root sets
+   `font-sans`, which overrides the body stack), i.e. the platform UI font: Segoe UI on
+   Windows, San Francisco on Apple devices, the system sans on Android and Linux. */
+@theme {
+  --font-tq: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-tq-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  /* Design palette (namespaced, public site only). */
+  --color-tq-blue: #0088cc; /* decorative / large text only (3.9:1) */
+  --color-tq-blue-text: #007dbc; /* reference #0088CC, darkened (same hue) to 4.5:1 */
+  --color-tq-cyan: #00c4ff;
+  --color-tq-cyan-bright: #00d4ff;
+  --color-tq-navy: #0b132b;
+  --color-tq-muted: #64748b;
+  --color-tq-body: #475569;
+  --color-tq-line: #e2e8f0;
+  --color-tq-line-strong: #cbd5e1;
+  --color-tq-field: #7c8ba0; /* form control boundary (3.3:1) */
+  --color-tq-page: #f8fafc;
+  --color-tq-ice: #e0f7ff;
+  --color-tq-sky: #f0f9ff;
+  --color-tq-hero: #eae8e4;
+}
+
+@layer base {
+  .tq-site {
+    font-family: var(--font-tq);
+    color: #121212;
+    background: var(--color-tq-page);
+    font-feature-settings: normal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* The CMS base styles give headings Manrope 700; the design uses the site font
+     with weights set per component. */
+  .tq-site :is(h1, h2, h3, h4, h5, h6) {
+    font-family: inherit;
+    font-weight: inherit;
+    color: inherit;
+    text-wrap: wrap;
+  }
+  .tq-site ::selection {
+    background: rgb(0 196 255 / 0.3);
+    color: var(--color-tq-navy);
+  }
+  .tq-site :focus-visible {
+    outline: 2px solid var(--color-tq-blue-text);
+    outline-offset: 2px;
+  }
+  .tq-site .font-mono {
+    font-family: var(--font-tq-mono);
+  }
+}
+
+@layer utilities {
+  /* Heading highlight: exact reference `bg-gradient-to-r from-[#00D4FF] to-[#0088CC] bg-clip-text`. */
+  .tq-gradient-text {
+    background-image: linear-gradient(to right, #00d4ff, #0088cc);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Primary buttons / active chips: exact reference `bg-gradient-to-r from-[#00D4FF] to-[#0088CC]`. */
+  .tq-gradient-bg {
+    background-image: linear-gradient(to right, #00d4ff, #0088cc);
+  }
+  /* Reference `bg-gradient-to-br from-[#00D4FF] to-[#0088CC]` (icon tiles, step medallions). */
+  .tq-gradient-bg-br {
+    background-image: linear-gradient(to bottom right, #00d4ff, #0088cc);
+  }
+  /* Decorative-only accent (bars, dots, progress) keeps the bright reference gradient. */
+  .tq-accent-bg {
+    background-image: linear-gradient(to right, #00d4ff, #0088cc);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .mask-radial-edges {
+    mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+  }
+  .tq-dot-grid {
+    background-image: radial-gradient(rgba(0, 196, 255, 0.25) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .tq-dot-grid-soft {
+    background-image: radial-gradient(rgba(0, 136, 204, 0.14) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .tq-line-grid {
+    background-image:
+      linear-gradient(rgba(0, 136, 204, 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 136, 204, 0.055) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+}
+
+@keyframes tq-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.tq-marquee {
+  display: flex;
+  width: max-content;
+  animation: tq-marquee 45s linear infinite;
+}
+.tq-marquee:hover,
+.tq-marquee.is-paused {
+  animation-play-state: paused;
+}
+@keyframes tq-timeline-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 4px rgba(0, 196, 255, 0.16),
+      0 0 16px rgba(0, 196, 255, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 7px rgba(0, 196, 255, 0.24),
+      0 0 24px rgba(0, 196, 255, 0.65);
+  }
+}
+.tq-timeline-dot-active {
+  animation: tq-timeline-pulse 2.6s ease-in-out infinite;
+}
+@keyframes tq-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tq-orbit-counter {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes tq-float {
+  0%,
+  100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+@keyframes tq-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tq-marquee,
+  .tq-timeline-dot-active {
+    animation: none !important;
+  }
+}
+
+/* Redesign form scope: re-points the existing Field components' tokens at the
+   redesign palette. Input boundaries #7C8BA0 = 3.5:1 on white (WCAG 1.4.11). */
+.tq-form {
+  --color-line: #7c8ba0;
+  --color-line-strong: #7c8ba0;
+  --color-accent: #007dbc;
+  --color-accent-hover: #005e92;
+  --color-accent-soft: #f0f9ff;
+  --color-ink: #0b132b;
+  --color-ink-2: #475569;
+  --color-ink-3: #64748b;
+  --color-focus: #0088cc;
+  --color-paper: #ffffff;
+  --radius-md: 12px;
+  font-family: var(--font-tq);
+}
+
+/* Reference "Project Inquiry" field style (StartAProjectPage.tsx): small uppercase labels,
+   filled #F8FAFC controls that turn white on focus. Control boundaries keep the AA-safe
+   #7C8BA0 (WCAG 1.4.11) instead of the reference #E2E8F0. */
+.tq-form-ref label[for]:not(.cursor-pointer),
+.tq-form-ref legend {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #0b132b;
+}
+.tq-form-ref label[for] > span.text-xs {
+  text-transform: lowercase;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+.tq-form-ref :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  background-color: #f8fafc;
+  border-radius: 12px;
+  font-size: 14px;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.tq-form-ref :is(input:not([type='checkbox']):not([type='radio']), select, textarea):focus {
+  background-color: #ffffff;
+  border-color: #00c4ff;
+  box-shadow: 0 0 0 2px rgb(0 196 255 / 0.2);
+}

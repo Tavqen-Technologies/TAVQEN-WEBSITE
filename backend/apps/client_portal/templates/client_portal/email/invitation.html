@@ -1,0 +1,12 @@
+{% extends "client_portal/email/base.html" %}
+{% block content %}
+<p style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#17212B;">You're invited to the Client Portal</p>
+<p style="margin:0 0 14px;">Hello,</p>
+<p style="margin:0 0 14px;">Tavqen Technology has invited <strong>{{ email }}</strong> to join <strong>{{ organization }}</strong> in the Tavqen Client Portal as <strong>{{ role }}</strong>.</p>
+<p style="margin:0 0 20px;">The portal is where you follow your projects with us: milestones, progress updates, shared documents, approvals, support requests and invoices, all in one secure place.</p>
+<p style="margin:0 0 22px;">
+  <a href="{{ link }}" style="display:inline-block;background:#1261A0;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px;">Accept invitation</a>
+</p>
+<p style="margin:0 0 14px;font-size:13px;color:#5B6B79;">This link is personal, works once and expires in {{ expiry_hours }} hours ({{ expires_at|date:"j M Y, H:i T" }}). If the button does not work, copy this address into your browser:<br><span style="word-break:break-all;color:#1261A0;">{{ link }}</span></p>
+{% endblock %}
+{% block footer %}Weren't expecting this? You can safely ignore this email - no account is created unless you accept. If you think it was sent by mistake, reply to let us know.{% endblock %}

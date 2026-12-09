@@ -1,34 +1,56 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 
-import { CtaBand, PageHero, RichText, sec } from '../../components/content/blocks'
-import { ProductCard } from '../../components/content/cards'
+import { sec } from '../../components/content/blocks'
+import { CustomSections } from '../../components/content/CustomSections'
 import { Seo } from '../../components/layout/Seo'
-import { Reveal } from '../../components/motion/Reveal'
-import { Button, LinkButton } from '../../components/ui/Button'
-import { FilterChips, Pagination, SearchInput } from '../../components/ui/Navigation'
-import { CardSkeletons, EmptyState, ErrorState } from '../../components/ui/States'
-import { contactHref } from '../../lib/contact'
+import { ProductRow } from '../../components/sections/home'
+import { EditorialTimeline, LifecycleStrip, ProductsOrbit } from '../../components/sections/products'
+import { CtaBanner, SectionHeading } from '../../components/site/primitives'
+import { Icon } from '../../components/ui/Icon'
+import { Pagination } from '../../components/ui/Navigation'
+import { ErrorState, Skeleton } from '../../components/ui/States'
 import { useDebounced } from '../../lib/hooks'
 import { useProductCategories, useProducts } from '../../lib/queries'
+import { useUiText, type UiTextKey } from '../../lib/uiText'
 import { usePageContent } from './usePageContent'
 
-const LIFECYCLES = [
-  { value: '', label: 'All' },
-  { value: 'available', label: 'Available' },
-  { value: 'coming_soon', label: 'Coming Soon' },
-  { value: 'in_development', label: 'In Development' },
-  { value: 'discontinued', label: 'Discontinued' },
+const LIFECYCLES: { value: string; label: UiTextKey }[] = [
+  { value: '', label: 'products.status_all' },
+  { value: 'available', label: 'products.status_available' },
+  { value: 'coming_soon', label: 'products.status_coming_soon' },
+  { value: 'in_development', label: 'products.status_in_development' },
+  { value: 'discontinued', label: 'products.status_discontinued' },
 ]
-const DOT: Record<string, string> = { available: 'bg-success', coming_soon: 'bg-accent', in_development: 'bg-warning', discontinued: 'bg-ink-3' }
-const MEANING: Record<string, string> = {
-  available: 'Released and supported',
-  coming_soon: 'Launch announced',
-  in_development: 'Being built now',
-  discontinued: 'No longer offered',
+
+function ChipGroup({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string; count?: number }[]; onChange: (v: string) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const on = value === o.value
+        return (
+          <button
+            key={o.value || 'all'}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(o.value)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors ${on ? 'bg-[#0B132B] border-[#0B132B] text-white' : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0088CC] hover:text-[#007DBC]'}`}
+          >
+            {o.label}
+            {o.count !== undefined && <span className={`rounded-full px-1.5 text-[10px] ${on ? 'bg-white/20' : 'bg-[#F1F5F9]'}`}>{o.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
+/**
+ * Products (/products). Design: orbit hero -> product rows -> principles timeline ->
+ * lifecycle strip -> CTA. The existing search / status / category filters and
+ * pagination (URL params q, status, category, page) are kept on the product list.
+ */
 export default function ProductsPage() {
+  const t = useUiText()
   const { page, hero } = usePageContent('products')
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
@@ -45,115 +67,85 @@ export default function ProductsPage() {
     setParams(next, { replace: true, preventScrollReset: true })
   }
 
+  const all = useProducts({})
   const products = useProducts({ search: debounced, category, lifecycle, page: pageNum })
   const categories = useProductCategories()
   const total = products.data?.count ?? 0
   const filtered = !!(debounced || category || lifecycle)
   const overview = sec(page, 'overview')
   const empty = sec(page, 'empty')
+  const cta = sec(page, 'cta')
   const cats = (categories.data ?? []).filter((c) => (c.product_count ?? 0) > 0)
+  const suite = all.data?.results ?? []
+
+  // Legacy design links (/product?id=imagetool → 301 → /products?id=imagetool) open the
+  // matching published product. In the design build these all showed Tavqen PDF (defect).
+  const legacyId = (params.get('id') ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '')
+  const legacyMatch = legacyId ? suite.find((p) => p.slug === legacyId || p.slug === `tavqen-${legacyId}` || p.slug.endsWith(legacyId)) : undefined
+  if (legacyMatch) return <Navigate to={`/products/${legacyMatch.slug}`} replace />
 
   return (
     <>
       <Seo title={hero.seo_title || hero.title} description={hero.seo_description || hero.hero_subtitle} />
+      <ProductsOrbit hero={hero} products={suite} categories={categories.data ?? []} />
 
-      <PageHero
-        reverse
-        eyebrow={hero.hero_eyebrow}
-        title={hero.hero_title}
-        subtitle={hero.hero_subtitle}
-        scene="products"
-        titleClassName="text-display-lg"
-        actions={
-          <>
-            <LinkButton to="#directory" size="lg" icon="arrowRight">
-              Browse products
-            </LinkButton>
-            <LinkButton to={contactHref({ topic: 'general' })} size="lg" variant="secondary">
-              Ask about a product
-            </LinkButton>
-          </>
-        }
-      />
+      <section id="products" aria-labelledby="products-heading" className="relative bg-white border-t border-[#E2E8F0] py-10 sm:py-16 scroll-mt-24">
+        <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+          <SectionHeading id="products-heading" eyebrow={overview?.eyebrow || t('default.products_eyebrow')} title={overview?.title || t('default.products_list_title')} highlight={overview?.highlight} description={overview?.body} />
 
-      {overview && (
-        <section className="container-page" aria-labelledby="overview-heading">
-          <Reveal className="grid gap-5 border-y border-line py-10 md:grid-cols-12 md:gap-12 md:py-12">
-            <div className="md:col-span-4">
-              <p className="eyebrow mb-3">{overview.eyebrow}</p>
-              <h2 id="overview-heading" className="text-display-sm">
-                {overview.title}
-              </h2>
+          <div className="mb-8 sm:mb-10 rounded-[20px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5 flex flex-col gap-4">
+            <div className="flex flex-col md:flex-row md:items-center gap-3 md:justify-between">
+              <label className="relative w-full md:w-80">
+                <span className="sr-only">{t('products.search_label')}</span>
+                <Icon name="search" size={15} strokeWidth={2} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => update('q', e.target.value)}
+                  placeholder={t('products.search_placeholder')}
+                  className="w-full rounded-full border border-[#7C8BA0] bg-white pl-10 pr-4 py-2.5 text-[13.5px] text-[#0B132B] placeholder:text-[#64748B] focus:outline-none focus:border-[#007DBC] focus:ring-4 focus:ring-[#00C4FF]/15"
+                />
+              </label>
+              <p className="text-[12.5px] text-[#475569]" aria-live="polite">
+                {products.isLoading ? t('products.loading') : t(filtered ? (total === 1 ? 'products.count_filtered_one' : 'products.count_filtered_other') : total === 1 ? 'products.count_one' : 'products.count_other', { count: total })}
+              </p>
             </div>
-            <RichText text={overview.body} className="text-[1rem] leading-relaxed text-ink-2 md:col-span-8" />
-          </Reveal>
-        </section>
-      )}
-
-      <section id="directory" className="container-page section scroll-mt-24" aria-labelledby="directory-heading">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-          <div>
-            <h2 id="directory-heading" className="text-display-sm">
-              All products
-            </h2>
-            <p className="mt-2 text-sm text-ink-2" aria-live="polite">
-              {products.isLoading ? 'Loading products…' : `${total} ${total === 1 ? 'product' : 'products'}${filtered ? ' match your filters' : ''}`}
-            </p>
+            <ChipGroup label={t('products.filter_status')} value={lifecycle} onChange={(v) => update('status', v)} options={LIFECYCLES.map((l) => ({ value: l.value, label: t(l.label) }))} />
+            {cats.length > 0 && (
+              <ChipGroup
+                label={t('products.filter_category')}
+                value={category}
+                onChange={(v) => update('category', v)}
+                options={[{ value: '', label: t('products.all_categories') }, ...cats.map((c) => ({ value: c.slug, label: c.name, count: c.product_count }))]}
+              />
+            )}
           </div>
-          <SearchInput value={search} onChange={(v) => update('q', v)} label="Search products" className="w-full lg:w-96" />
-        </div>
-        {/* What each status badge means, next to the products it describes */}
-        <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink-2" aria-label="What the product statuses mean">
-          {LIFECYCLES.slice(1).map((l) => (
-            <div key={l.value} className="flex items-center gap-2">
-              <span className={`size-2 rounded-full ${DOT[l.value]}`} aria-hidden="true" />
-              <dt className="font-medium text-ink">{l.label}</dt>
-              <dd>— {MEANING[l.value].toLowerCase()}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-6 flex flex-col gap-4 border-b border-line pb-7">
-          <FilterChips label="Filter by status" value={lifecycle} onChange={(v) => update('status', v)} options={LIFECYCLES} />
-          {cats.length > 0 && (
-            <FilterChips
-              label="Filter by category"
-              value={category}
-              onChange={(v) => update('category', v)}
-              options={[{ value: '', label: 'All categories' }, ...cats.map((c) => ({ value: c.slug, label: c.name, count: c.product_count }))]}
-            />
-          )}
-        </div>
 
-        <div className="mt-10">
           {products.isLoading ? (
-            <CardSkeletons />
+            <div className="space-y-6" role="status" aria-label="Loading products">
+              <Skeleton className="h-[260px] w-full rounded-3xl" />
+              <Skeleton className="h-[260px] w-full rounded-3xl" />
+            </div>
           ) : products.isError ? (
             <ErrorState onRetry={() => products.refetch()} />
-          ) : total === 0 && !filtered ? (
-            <EmptyState title={empty?.title ?? 'Our first products are in development.'} body={empty?.body} />
           ) : total === 0 ? (
-            <EmptyState
-              compact
-              title="No products match your filters."
-              body="Try a different search or clear the filters."
-              action={
-                <Button variant="secondary" size="sm" onClick={() => setParams({}, { replace: true })}>
-                  Clear filters
-                </Button>
-              }
-            />
+            <div className="rounded-[24px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-6 py-12 text-center">
+              <h3 className="text-[18px] font-bold text-[#0B132B]">{filtered ? t('products.no_match') : (empty?.title ?? t('products.empty_title'))}</h3>
+              <p className="mt-2 text-[13.5px] text-[#64748B]">{filtered ? t('products.no_match_hint') : empty?.body}</p>
+              {filtered && (
+                <button type="button" onClick={() => setParams({}, { replace: true })} className="mt-5 rounded-full border border-[#CBD5E1] bg-white px-4 py-2 text-[13px] font-semibold text-[#0B132B] hover:border-[#0088CC] hover:text-[#007DBC]">
+                  {t('common.clear_filters')}
+                </button>
+              )}
+            </div>
           ) : (
             <>
-              <motion.ul layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
-                <AnimatePresence mode="popLayout">
-                  {products.data!.results.map((p) => (
-                    <motion.li key={p.id} layout initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
-                      <ProductCard product={p} />
-                    </motion.li>
-                  ))}
-                </AnimatePresence>
-              </motion.ul>
-              <div className="mt-12">
+              <div className="space-y-6 sm:space-y-10">
+                {products.data!.results.map((p) => (
+                  <ProductRow key={p.id} product={p} />
+                ))}
+              </div>
+              <div className="mt-10">
                 <Pagination page={pageNum} count={total} pageSize={24} onChange={(p) => update('page', String(p))} />
               </div>
             </>
@@ -161,7 +153,19 @@ export default function ProductsPage() {
         </div>
       </section>
 
-      <CtaBand section={sec(page, 'cta')} variant="quiet" />
+      <EditorialTimeline section={sec(page, 'principles')} />
+      <LifecycleStrip section={sec(page, 'lifecycle')} />
+      <CustomSections page={page} />
+      <CtaBanner
+        variant="heading"
+        eyebrow={cta?.eyebrow}
+        title={cta?.title}
+        highlight={cta?.highlight}
+        body={cta?.body}
+        cta={cta?.cta_label ? { label: cta.cta_label, to: cta.cta_url || '/contact' } : undefined}
+        secondary={cta?.secondary_label ? { label: cta.secondary_label, to: cta.secondary_url || '/what-we-build' } : undefined}
+        note={cta?.note}
+      />
     </>
   )
 }

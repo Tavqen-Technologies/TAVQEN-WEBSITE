@@ -32,13 +32,18 @@ class ProductListSerializer(serializers.ModelSerializer):
     logo = MediaField(read_only=True)
     cover = MediaField(read_only=True)
     lifecycle_label = serializers.CharField(source="get_lifecycle_display", read_only=True)
+    # First screenshots for gallery rows on listing pages (redesign); the detail view returns all.
+    preview_screenshots = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
         fields = [
             "id", "slug", "name", "tagline", "summary", "category", "lifecycle", "lifecycle_label",
-            "platforms", "logo", "cover", "accent_color", "is_featured",
+            "platforms", "logo", "cover", "accent_color", "is_featured", "preview_screenshots",
         ]
+
+    def get_preview_screenshots(self, obj) -> list[dict]:
+        return gallery_representation(list(obj.screenshots.all())[:8], self.context)
 
 
 class ProductUpdatePublicSerializer(serializers.ModelSerializer):
@@ -56,7 +61,7 @@ class ProductDetailSerializer(ProductListSerializer):
     class Meta(ProductListSerializer.Meta):
         fields = ProductListSerializer.Meta.fields + [
             "description", "features", "website_url", "current_version", "screenshots",
-            "downloads", "updates", "related", "seo_title", "seo_description", "status",
+            "downloads", "updates", "related", "stats", "seo_title", "seo_description", "status",
         ]
 
     def get_screenshots(self, obj) -> list[dict]:
@@ -98,7 +103,7 @@ class ProductAdminSerializer(ModelCleanMixin, serializers.ModelSerializer):
         fields = [
             "id", "name", "slug", "tagline", "summary", "description", "category", "category_name",
             "lifecycle", "platforms", "features", "download_links", "website_url", "current_version",
-            "logo", "cover", "accent_color", "is_featured", "related_products", "screenshots",
+            "logo", "cover", "accent_color", "is_featured", "related_products", "stats", "screenshots",
             "screenshot_items", "status", "display_order", "published_at", "seo_title",
             "seo_description", "created_at", "updated_at",
         ]

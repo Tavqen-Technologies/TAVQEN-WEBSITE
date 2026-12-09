@@ -57,6 +57,16 @@ export const useServices = () =>
     staleTime: FIVE_MIN,
   })
 
+export const useService = (slug: string) => {
+  const preview = previewFlag()
+  return useQuery({
+    queryKey: ['service', slug, preview],
+    queryFn: ({ signal }) => api.get<Service>(`/services/${slug}/`, { preview }, signal),
+    retry: (count, err) => (err as { status?: number }).status !== 404 && count < 2,
+    enabled: !!slug,
+  })
+}
+
 export interface ListFilters {
   search?: string
   category?: string
