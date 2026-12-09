@@ -1,0 +1,8 @@
+{% extends "mailer/base.html" %}
+{% block label %}Delivery test{% endblock %}
+{% block content %}
+<p style="margin:0 0 16px;font-size:19px;font-weight:bold;color:#17212B;">Email delivery test</p>
+<p style="margin:0 0 14px;">This message confirms that {{ site_name }} can send email through <strong>{{ provider }}</strong>.</p>
+<p style="margin:0;font-size:13px;color:#5B6B79;">Sent {{ sent_at|date:"j M Y, H:i T" }}. Check the message headers: SPF, DKIM and DMARC should all show "pass".</p>
+{% endblock %}
+{% block footer %}Sent by an administrator with the send_test_email command.{% endblock %}

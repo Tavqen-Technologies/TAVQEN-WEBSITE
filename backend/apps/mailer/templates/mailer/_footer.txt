@@ -1,0 +1,6 @@
+--
+{{ site_name }}{% if contact_address %}
+{{ contact_address }}{% endif %}{% if contact_email %}
+{{ contact_email }}{% endif %}{% if contact_phone %}
+{{ contact_phone }}{% endif %}
+{{ site_url }}

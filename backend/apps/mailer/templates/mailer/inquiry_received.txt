@@ -1,0 +1,14 @@
+{% autoescape off %}Hi {{ name }},
+
+Thank you for contacting {{ site_name }}. Your {{ inquiry_type }} has reached our team and we will reply to you at this address.
+
+Reference: {{ reference }}{% if services %}
+Interested in: {{ services }}{% endif %}
+
+What happens next: we review your message, and if we need more detail to give you a useful answer we will ask. You do not need to do anything now.
+
+Have something to add? Reply to this email and quote your reference.
+
+You are receiving this email because this address was entered in the contact form on {{ site_host }}. If that was not you, you can ignore this message.
+
+{% include "mailer/_footer.txt" %}{% endautoescape %}

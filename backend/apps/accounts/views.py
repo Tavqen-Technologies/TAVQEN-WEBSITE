@@ -22,7 +22,7 @@ from apps.audit.services import record
 from apps.core.access import STAFF_ROLES, ResourcePermission, catalogue, role_of
 from apps.core.permissions import IsCmsUser, is_cms_user
 from apps.core.throttles import LoginThrottle, PasswordResetThrottle
-from apps.core.utils import notify
+from apps.mailer import service as mailer
 
 from .models import Role, User
 from .serializers import (
@@ -121,11 +121,10 @@ class PasswordResetRequestView(APIView):
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             link = f"{settings.SITE_URL}/admin/reset-password?uid={uid}&token={token}"
-            notify(
-                "Reset your Tavqen CMS password",
-                f"A password reset was requested for {user.email}.\n\nSet a new password: {link}\n\n"
-                "If you did not request this, you can ignore this email.",
-                [user.email],
+            mailer.send(
+                kind="staff_password_reset", to=user.email, subject="Reset your Tavqen CMS password", template="mailer/password_reset",
+                context={"email": user.email, "link": link, "expiry_hours": max(1, settings.PASSWORD_RESET_TIMEOUT // 3600)},
+                related=user,
             )
             if not settings.EMAIL_ENABLED and settings.DEBUG:
                 # Development aid only - never logged in production.

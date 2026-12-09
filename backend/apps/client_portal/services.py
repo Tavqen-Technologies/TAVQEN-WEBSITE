@@ -14,9 +14,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
-from django.template.loader import render_to_string
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -59,26 +57,22 @@ def record_failed_login(request, email: str, reason: str = "") -> None:
 # ---------------------------------------------------------------------------
 
 
-def send_templated_email(subject: str, template: str, context: dict, to: list[str]) -> bool:
-    """Send an email using templates/client_portal/email/<template>.(txt|html).
+def send_templated_email(subject: str, template: str, context: dict, to: list[str], *, related=None,
+                         idempotency_key: str | None = None) -> bool:
+    """Send an email using templates/client_portal/email/<template>.(txt|html) through
+    the mail service (apps.mailer), which logs it and tracks delivery.
 
-    Returns True only when the mail server accepted the message. Never raises.
-    When SMTP is not configured nothing is sent and False is returned.
+    Returns True only when the mail provider accepted the message (not proof of
+    delivery). Never raises. When email is not configured nothing is sent.
     """
+    from apps.mailer import service as mailer
+
     to = [t for t in to if t]
-    if not to or not settings.EMAIL_ENABLED:
+    if not to:
         return False
-    ctx = {"site_name": "Tavqen Technology", "portal_url": portal_url("/client/login"), **context}
-    try:
-        text = render_to_string(f"client_portal/email/{template}.txt", ctx)
-        html = render_to_string(f"client_portal/email/{template}.html", ctx)
-        msg = EmailMultiAlternatives(subject, text, settings.DEFAULT_FROM_EMAIL, to)
-        msg.attach_alternative(html, "text/html")
-        msg.send(fail_silently=False)
-        return True
-    except Exception:  # network/SMTP failures
-        logger.exception("Client portal email failed: %s", subject)
-        return False
+    result = mailer.send(kind=f"client_{template}", to=to, subject=subject, template=f"client_portal/email/{template}",
+                         context={"portal_url": portal_url("/client/login"), **context}, related=related, idempotency_key=idempotency_key)
+    return result.accepted
 
 
 def notify_staff(subject: str, body: str) -> None:
@@ -126,6 +120,7 @@ def _deliver(invitation: ClientInvitation, raw: str) -> dict:
             "expiry_hours": settings.CLIENT_INVITATION_EXPIRY_HOURS,
         },
         [invitation.email],
+        related=invitation,
     )
     invitation.send_count += 1
     invitation.last_sent_at = timezone.now()
@@ -326,6 +321,7 @@ def notify_members(org, memberships: list[ClientMembership], *, kind: str, title
                 f"{title[:120]} - Tavqen Client Portal", "notification",
                 {"title": title, "body": body, "link": portal_url(link), "name": m.user.first_name or "there", "organization": org.organization_name},
                 [m.user.email],
+                related=note, idempotency_key=f"client-notification:{note.pk}",
             )
             if ok:
                 ClientNotification.objects.filter(pk=note.pk).update(emailed=True)

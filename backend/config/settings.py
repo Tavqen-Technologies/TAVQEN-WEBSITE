@@ -8,6 +8,7 @@ loaded from ``backend/.env``). See ENVIRONMENT.md for the full reference.
 from __future__ import annotations
 
 import os
+import re
 from datetime import timedelta  # noqa: F401  (kept for future token settings)
 from pathlib import Path
 
@@ -71,6 +72,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "corsheaders",
     "apps.core",
+    "apps.mailer",
     "apps.accounts",
     "apps.audit",
     "apps.media_library",
@@ -88,6 +90,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Correlation ID for logs, responses and outgoing email (X-Request-ID).
+    "apps.mailer.context.RequestIdMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # CMS-managed 301/302/410 redirects, applied before the SPA or API.
     "apps.seo.redirects.RedirectMiddleware",
@@ -247,6 +251,10 @@ REST_FRAMEWORK = {
         "proposal_send": env("THROTTLE_PROPOSAL_SEND", "60/hour"),
     },
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
+    # Rate limits are keyed on the client IP. Behind nginx the address is the LAST entry of
+    # X-Forwarded-For (appended by our proxy); without this a client could send its own
+    # X-Forwarded-For header and get a fresh rate-limit bucket on every request.
+    "NUM_PROXIES": env_int("NUM_PROXIES", 1) if IS_PRODUCTION else None,
 }
 if DEBUG:
     REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"].append("rest_framework.renderers.BrowsableAPIRenderer")
@@ -256,6 +264,8 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Public content API, form submission API and CMS administration API.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # The schema lists every administration endpoint: outside development only signed-in system administrators may read it.
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny" if DEBUG else "rest_framework.permissions.IsAdminUser"],
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "PublicationStatusEnum": "apps.core.models.PublicationStatus",
@@ -275,12 +285,25 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "tavqen",
+# Rate limiting stores its counters in the cache. With several Gunicorn workers an
+# in-memory cache is per process (limits multiply by the worker count and reset on
+# reload), so production should set CACHE_DIR to a directory shared by all workers.
+CACHE_DIR = env("CACHE_DIR", "")
+if CACHE_DIR:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": CACHE_DIR,
+            "OPTIONS": {"MAX_ENTRIES": 20000},
+        }
     }
-}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "tavqen",
+        }
+    }
 
 # ---------------------------------------------------------------------------
 # CORS — only needed when the frontend is served from a different origin.
@@ -316,23 +339,72 @@ if IS_PRODUCTION:
     SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
 
 # ---------------------------------------------------------------------------
-# Email — optional. If EMAIL_HOST is unset, notifications are skipped and
-# submissions are still stored.
+# Email (transactional only) - see docs/EMAIL.md
+#
+# EMAIL_PROVIDER: gmail   A Gmail mailbox over SMTP with a Google app password (current setup:
+#                         the business has no verified sending domain yet). From = that mailbox.
+#                 ses     Amazon SES API v2, for a verified domain (future option). Credentials
+#                         come from the EC2 instance role; no keys are stored here. SES must never
+#                         be used to send "from" a gmail.com address.
+#                 smtp    Any other SMTP server (EMAIL_HOST, ...).
+#                 console Print emails to the log (development).
+#                 none    Send nothing; workflows still run and record "not sent".
+# Default: smtp when EMAIL_HOST is set (backwards compatible), otherwise none.
 # ---------------------------------------------------------------------------
 EMAIL_HOST = env("EMAIL_HOST", "")
-EMAIL_ENABLED = bool(EMAIL_HOST)
-if EMAIL_ENABLED:
+EMAIL_PROVIDER = (env("EMAIL_PROVIDER", "") or ("smtp" if EMAIL_HOST else "none")).strip().lower()
+if EMAIL_PROVIDER not in {"gmail", "ses", "smtp", "console", "none"}:
+    raise ImproperlyConfigured("EMAIL_PROVIDER must be gmail, ses, smtp, console or none.")
+EMAIL_ENABLED = EMAIL_PROVIDER != "none"
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Tavqen Technology <no-reply@localhost>")
+if EMAIL_PROVIDER == "gmail":
+    from .email_providers import GMAIL_DEFAULT_DAILY_LIMIT, EmailConfigError, gmail_settings
+
+    try:
+        _gmail = gmail_settings(env("EMAIL_HOST_USER", ""), env("EMAIL_HOST_PASSWORD", ""), DEFAULT_FROM_EMAIL)
+    except EmailConfigError as exc:
+        raise ImproperlyConfigured(str(exc)) from exc
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST, EMAIL_PORT, EMAIL_USE_TLS, EMAIL_USE_SSL = _gmail["EMAIL_HOST"], _gmail["EMAIL_PORT"], _gmail["EMAIL_USE_TLS"], _gmail["EMAIL_USE_SSL"]
+    EMAIL_HOST_USER, EMAIL_HOST_PASSWORD = _gmail["EMAIL_HOST_USER"], _gmail["EMAIL_HOST_PASSWORD"]
+elif EMAIL_PROVIDER == "ses":
+    EMAIL_BACKEND = "apps.mailer.backends.SesBackend"
+    if re.search(r"@(gmail|googlemail|yahoo|outlook|hotmail)\.", DEFAULT_FROM_EMAIL, re.I):
+        raise ImproperlyConfigured("SES may only send from a domain you own and have verified, not from a public mailbox provider's address.")
+elif EMAIL_PROVIDER == "smtp":
+    if not EMAIL_HOST:
+        raise ImproperlyConfigured("EMAIL_PROVIDER=smtp needs EMAIL_HOST.")
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_PORT = env_int("EMAIL_PORT", 587)
     EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
     EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
     EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
     EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
-    EMAIL_TIMEOUT = 15
 else:
     EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Tavqen Technology <no-reply@localhost>")
+# Region of the verified SES identity, e.g. ap-south-1. Empty = the instance's default region.
+AWS_SES_REGION = env("AWS_SES_REGION", "")
+# SES configuration set that publishes delivery/bounce/complaint events to SNS.
+SES_CONFIGURATION_SET = env("SES_CONFIGURATION_SET", "")
+# ARN of that SNS topic. The webhook /api/v1/webhooks/ses/ stays disabled (404) until it is set.
+SES_SNS_TOPIC_ARN = env("SES_SNS_TOPIC_ARN", "")
+
+# Most messages the application may hand to the provider in any 24 hours (0 = no limit). Protects
+# the mailbox: Gmail suspends sending for up to a day when its own limit is exceeded.
+EMAIL_DAILY_LIMIT = env_int("EMAIL_DAILY_LIMIT", GMAIL_DEFAULT_DAILY_LIMIT if EMAIL_PROVIDER == "gmail" else 0)
+SERVER_EMAIL = env("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
+# Where replies go (a monitored mailbox). Empty = the contact email from Site settings.
+EMAIL_REPLY_TO = env("EMAIL_REPLY_TO", "")
 NOTIFY_EMAILS = env_list("NOTIFY_EMAILS", "")
+# Largest total attachment size the application will email (proposal PDFs). Larger files are
+# shared by secure link only.
+EMAIL_MAX_ATTACHMENT_BYTES = env_int("EMAIL_MAX_ATTACHMENT_BYTES", 7 * 1024 * 1024)
+if IS_PRODUCTION and EMAIL_PROVIDER in {"gmail", "ses", "smtp"} and re.search(r"@(localhost|example\.(com|org|net))\b", DEFAULT_FROM_EMAIL):
+    raise ImproperlyConfigured("Set DEFAULT_FROM_EMAIL to an address on your verified sending domain.")
+
+# Staff and client password-reset links (Django's token generator). Default 2 hours.
+PASSWORD_RESET_TIMEOUT = env_int("PASSWORD_RESET_TIMEOUT", 60 * 60 * 2)
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -346,11 +418,12 @@ if LOG_TO_FILE:
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {"request_id": {"()": "apps.mailer.context.RequestIdFilter"}},
     "formatters": {
-        "standard": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+        "standard": {"format": "%(asctime)s %(levelname)s [%(request_id)s] %(name)s %(message)s"},
     },
     "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "standard"},
+        "console": {"class": "logging.StreamHandler", "formatter": "standard", "filters": ["request_id"]},
         **(
             {
                 "file": {
@@ -359,6 +432,7 @@ LOGGING = {
                     "maxBytes": 10 * 1024 * 1024,
                     "backupCount": 5,
                     "formatter": "standard",
+                    "filters": ["request_id"],
                 }
             }
             if LOG_TO_FILE

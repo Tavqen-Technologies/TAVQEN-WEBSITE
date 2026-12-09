@@ -1,0 +1,13 @@
+{% autoescape off %}Hi {{ name }},
+
+Thank you for applying for {{ position }} at {{ site_name }}. Your application and résumé have reached our team.
+
+Reference: {{ reference }}
+
+We read every application carefully. If your profile matches what the role needs, we will contact you at this address to arrange the next step.
+
+To correct or withdraw your application, reply to this email and quote your reference.
+
+You are receiving this email because this address was used to apply for a role on {{ site_host }}. Your details are used only to assess your application.
+
+{% include "mailer/_footer.txt" %}{% endautoescape %}
