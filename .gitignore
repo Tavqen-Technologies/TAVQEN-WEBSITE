@@ -1,3 +1,24 @@
 node_modules/
 .DS_Store
 *.log
+
+# Secrets and keys: never commit, anywhere in the tree
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Databases and backups (contain personal data), anywhere in the tree
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.*
+*.db
+*.bak
+*.dump
+*.sql.gz
+
+# Separate repository checked out inside this one (has its own remote)
+/TAVQEN-Web/
